@@ -1,0 +1,463 @@
+{
+const F=window.SND||null; // site fora do Claude: servidor próprio, login com PIN e convite por link (nuvem.js)
+const $=i=>document.getElementById(i),H=36e5,D=24*H,VK=Object.keys(VOC),VL=[...VK,'LV'],MAX=20;
+const esc=s=>String(s??'').replace(/[&<>"'`]/g,c=>'&#'+c.charCodeAt(0)+';');
+const p2=n=>String(n).padStart(2,'0'),num=n=>String(n).replace('.',','),pl=(n,a,b)=>n+' '+(n===1?a:b);
+const hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
+const hh=t=>{const d=new Date(t);return d.getHours()+'h'+(d.getMinutes()?p2(d.getMinutes()):'')},dd=t=>cap(fmt(t,{weekday:'short'}))+' '+new Date(t).getDate();
+const iso=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
+const fmt=(t,o)=>new Date(t).toLocaleDateString('pt-BR',o).replace(/\./g,'');
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1),dl=t=>fmt(t,{weekday:'long',day:'numeric',month:'long'}).replace('-feira','');
+const rnd=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+// ---------- server save: 10:00 em Berlim
+const bf=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'});
+const off=t=>{const o={};bf.formatToParts(t).forEach(x=>o[x.type]=+x.value);return Date.UTC(o.year,o.month-1,o.day,o.hour,o.minute,o.second)-Math.floor(t/1e3)*1e3};
+const ssU=u=>u-off(u-H);
+const ssDay=s=>{const[y,m,d]=s.split('-').map(Number);return ssU(Date.UTC(y,m-1,d,10))};
+const lastSS=t=>{const b=new Date(t+off(t)),r=ssU(Date.UTC(b.getUTCFullYear(),b.getUTCMonth(),b.getUTCDate(),10));return r>t?ssU(Date.UTC(b.getUTCFullYear(),b.getUTCMonth(),b.getUTCDate()-1,10)):r};
+const addD=(s,n)=>{const[y,m,d]=s.split('-').map(Number);return iso(new Date(y,m-1,d+n,12).getTime())};
+const ssH=t=>Math.round((t-lastSS(t))/H*10)/10;
+const ssR=c=>{const a=ssH(c.s);return 'SS+'+num(a)+' a SS+'+num(Math.round((a+(c.e-c.s)/H)*10)/10)};
+const rel=t=>{const d=Math.round((new Date(iso(t)+'T12:00')-new Date(iso(Date.now())+'T12:00'))/D);return d===0?'hoje':d===1?'amanhã':d===-1?'ontem':d>0?`em ${d} dias`:`há ${-d} dias`};
+
+// ---------- estado
+let L=[],MR={},IM={},db=null,as=null,uid=null,own=false,ced=false,cwr=null,noU=false,idd=false;
+let got=false,gotM=false,fail='',RO=false,who='',wk=0,sid='',edit=null,sg={},pend=null,adopt='',undo=null,toT=0,FLR={},want=null,seenL=null,seenR=null,auto=false;
+let P={leads:[30,5],snd:true,aw:''},lk='';
+try{P={...P,...JSON.parse(localStorage.getItem('claims-avisos')||'{}')}}catch{}
+if(!Array.isArray(P.leads))P.leads=[30,5];
+try{lk=localStorage.getItem('claims-eu')||''}catch{}
+const keep=()=>{try{localStorage.setItem('claims-avisos',JSON.stringify(P))}catch{}};
+const myId=()=>uid||lk,me=()=>MR[myId()]||null;
+const boss=()=>!RO&&(own||noU||!!me()?.lead);
+
+// troca o conteúdo só quando muda, e devolve o foco ao mesmo botão
+const HT={};
+function ht(id,h){const e=$(id);if(HT[id]===h)return;const a=document.activeElement;let k='';
+ if(a&&a!==e&&e.contains(a))k=Object.entries(a.dataset).map(([n,v])=>`[data-${n}="${CSS.escape(v)}"]`).join('');
+ e.innerHTML=HT[id]=h;if(k)e.querySelector(k)?.focus({preventScroll:true})}
+
+// ---------- leitura dos dados (tudo que vem do banco é conferido aqui)
+const DP={EK:1,RP:1,MS:1,ED:1,EM:1,LV:0}; // LV = vaga livre, de qualquer classe
+const nv=v=>Object.hasOwn(VOC,v)?v:'';
+const nk=s=>String(s??'').replace(/\s+/g,' ').trim().slice(0,30);
+const claim=(id,d)=>({code:'',note:'',st:'ok',...d,id,s:+d.s,e:+d.e,hunt:String(d.hunt||''),fe:d.fe===true,pt:d.pt&&typeof d.pt==='object'?Object.fromEntries(VL.map(v=>[v,Math.min(MAX,Math.max(0,Math.floor(+d.pt[v])||0))])):{...DP}});
+function member(id,d){const r={};for(const[k,x]of Object.entries(d.r||{}))if(x&&/^[vtn]$/.test(x.s))r[k]={s:x.s,t:+x.t||0,n:nk(x.n)||nk(d.nick)||'?',v:nv(x.v)||nv(d.voc)||'EK',l:+x.l||0};
+ return{id,nick:nk(d.nick)||'?',voc:nv(d.voc)||'EK',lvl:+d.lvl||0,own:d.own===true,lead:d.lead===true,man:d.manual===true,raw:d,r,ch:(Array.isArray(d.ch)?d.ch:[]).filter(c=>c&&nv(c.v)&&nk(c.n)).slice(0,6).map(c=>({n:nk(c.n),v:c.v,l:+c.l||0}))}}
+const raw=c=>({hunt:c.hunt,code:c.code,s:c.s,e:c.e,st:c.st,note:c.note,m:c.m||'cl',pt:c.pt,...(c.fe?{fe:true}:{})});
+const byT=(a,b)=>a.t-b.t;
+// quem vai: entra por ordem de confirmação, na vaga da sua classe ou numa vaga livre; depois disso, reserva
+function roster(c){const go=[],tv=[],no=[],sl=[],rs=[],lv=[],q=Object.fromEntries(VK.map(v=>[v,[]]));
+ for(const m of Object.values(MR)){const r=m.r[c.id];if(r)(r.s==='v'?go:r.s==='t'?tv:no).push({...r,id:m.id})}
+ go.sort(byT);tv.sort(byT);no.sort(byT);
+ for(const x of go)(q[x.v].length<c.pt[x.v]?q[x.v]:lv.length<c.pt.LV?lv:rs).push(x);
+ for(const v of VK)for(let i=0;i<c.pt[v];i++)sl.push({v,p:q[v][i]||null});
+ for(let i=0;i<c.pt.LV;i++)sl.push({v:'LV',p:lv[i]||null});
+ const k=sl.filter(x=>x.p).length;
+ return{sl,rs,tv,no,n:sl.length,k,full:sl.length>0&&k===sl.length,miss:sl.filter(x=>!x.p).map(x=>x.v)}}
+// fechada: a PT completou ou o líder fechou
+const shut=(c,r=roster(c))=>c.fe||r.full;
+const seat=(r,v)=>r.sl.some(x=>!x.p&&(x.v===v||x.v==='LV'));
+// hunts em que ainda cabe a minha classe e que eu não respondi
+const livres=()=>{const m=me(),n=Date.now();return m?L.filter(c=>{if(c.e<=n||m.r[c.id])return false;const r=roster(c);return !shut(c,r)&&seat(r,m.voc)}):[]};
+// uma lista só de claims, da PT toda; cada hunt tem a sua cor
+const PAL=['#0a6fb0','#0c7a62','#a83f7a','#8a5a14','#6a4fc4','#a5482c','#3d6b1f'];
+const col=h=>PAL[[...new Set(L.map(c=>c.hunt.toLowerCase()))].indexOf(h.toLowerCase())%PAL.length];
+const clash=c=>L.find(o=>o.id!==c.id&&o.s<c.e&&o.e>c.s);
+const mob=h=>HUNTS.find(m=>m.re.test(h));
+const mobs=m=>[...new Set(m.fl.flatMap(f=>Object.keys(f.m)))];
+
+// ---------- pedaços de tela
+const key=n=>n.toLowerCase().replace(/[^a-z]/g,''),img=n=>{const k=key(n),i=IM[k];return /^[\w-]{8,64}$/.test(i||'')?(F?'/foto/':'/_blob/')+i:F?.fotos.includes(k)?`img/mobs/${k}.gif`:''};
+const ico=v=>`<svg class="ic" aria-hidden="true"><use href="#${v}"/></svg>`;
+// o outfit da classe, ou o símbolo enquanto não tiver foto
+const vi=v=>v==='LV'?ico('i-eu'):img(VOC[v])?`<img class="ic" src="${img(VOC[v])}" alt="" data-v="${v}">`:ico(v);
+const vn=v=>v==='LV'?'Livre':VOC[v];
+const face=(v,t,k='')=>`<span class="sl ${k}" style="--c:var(--${v})" title="${v==='LV'?'Vaga livre, qualquer classe':VOC[v]}"><span class="of">${vi(v)}</span><span class="nm">${esc(t)}</span></span>`;
+const chips=(r,old)=>`<div class="pt">${r.sl.map(x=>x.p?face(x.p.v,x.p.n,'on'):old?'':face(x.v,vn(x.v))).join('')}${old?'':r.rs.map(x=>face(x.v,x.n+' (reserva)','rs')).join('')}</div>`;
+const lock='<svg class="ic" aria-hidden="true"><use href="#lk"/></svg>',okI='<svg class="ic" aria-hidden="true"><use href="#ck"/></svg>';
+const tag=(c,r)=>c.e<=Date.now()?'':r.full?`<span class="tag ok">${lock}PT completa</span>`:c.fe?`<span class="tag">${lock}Fechada</span>`:c.st==='time'?'<span class="tag fa">Falta time</span>':`<span class="tag">${r.k?(r.n-r.k===1?'Falta 1':'Faltam '+(r.n-r.k)):pl(r.n,'vaga','vagas')}</span>`;
+const AN={v:'Vou participar',t:'Talvez',n:'Não vou'};
+const ansB=(c,r=roster(c))=>{if(RO)return '';const m=me(),o=m?.r[c.id],s=o?.s,go=s==='v',inn=go&&r.sl.some(x=>x.p?.id===m.id),i=esc(c.id);
+ if(shut(c,r))return go?`<div class="ans"><span class="gv ${inn?'':'rv'}">${inn?okI+'Você vai':'Você está na reserva'}</span><button data-a="n" data-i="${i}">Sair da PT</button></div>`:`<p class="shut">${lock}${r.full?'PT completa, hunt fechada':'O líder fechou esta hunt'}</p>`;
+ const lb={...AN,v:go?(inn?AN.v:'Na reserva'):!m||seat(r,o?.v||m.voc)?AN.v:'Entrar na reserva'};
+ return `<div class="ans ${s?'':'q'}" role="group" aria-label="Sua presença em ${esc(c.hunt)}">${Object.keys(AN).map(k=>`<button data-a="${k}" data-i="${i}" aria-pressed="${s===k}" ${go&&!inn&&k==='v'?'class="rv"':''}>${s===k&&k==='v'&&inn?okI:''}${lb[k]}</button>`).join('')}</div>`};
+// controles do líder: quantas pessoas e fechar ou reabrir
+const ldB=(c,r=roster(c))=>!boss()||c.e<=Date.now()?'':`<div class="lb"><div class="stp" role="group" aria-label="Quantas pessoas em ${esc(c.hunt)}"><button data-np="-1" data-i="${esc(c.id)}" aria-label="Menos uma pessoa">−</button><span><b>${r.n}</b> ${r.n===1?'pessoa':'pessoas'}</span><button data-np="1" data-i="${esc(c.id)}" aria-label="Mais uma pessoa">+</button></div>${c.fe?`<button data-lk="${esc(c.id)}"><svg class="ic" aria-hidden="true"><use href="#ul"/></svg>Reabrir hunt</button>`:r.full?'<span class="sm dim">Completou e fechou</span>':`<button data-lk="${esc(c.id)}">${lock}Fechar hunt</button>`}</div>`;
+const sym=n=>`<svg viewBox="-3 -3 30 30" role="img" aria-label="${esc(n)}"><path d="M-3-3H27V27H-3Z" fill="${SYM[n][0]}"/>${SYM[n][1]}</svg>`;
+const inner=n=>img(n)?`<img src="${img(n)}" alt="${esc(n)}" data-n="${esc(n)}">`:sym(n);
+const thumbs=m=>`<div class="ph">${mobs(m).map(n=>`<span class="pic s" title="${esc(n)}">${inner(n)}</span>`).join('')}</div>`;
+const els=a=>`<span class="dl" style="display:inline-flex">${a.map(e=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]}</span>`).join('')}</span>`;
+// amplia o desenho dentro da foto, tirando a sobra transparente
+const FT={};
+function fit(i){const u=i.src;if(!FT[u]){let t='none';try{const w=i.naturalWidth,h=i.naturalHeight,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,w,h).data;let a=w,b=h,e=0,f=0;
+ for(let y=0;y<h;y++)for(let q=0;q<w;q++)if(d[(y*w+q)*4+3]>20){a=Math.min(a,q);e=Math.max(e,q+1);b=Math.min(b,y);f=Math.max(f,y+1)}
+ if(e>a){const m=Math.max(w,h),k=Math.min(2,.92/Math.max((e-a)/m,(f-b)/m)),cx=.5+((a+e)/2-w/2)/m,cy=.5+((b+f)/2-h/2)/m;t=`translate(${(.5-cx)*k*100}%,${(.5-cy)*k*100}%) scale(${k})`}}catch{}FT[u]=t}
+ i.style.transform=FT[u]}
+document.addEventListener('load',e=>{const d=e.target.dataset;if(d?.n||d?.v)fit(e.target)},true);
+document.addEventListener('error',e=>{const n=e.target.dataset?.n;if(n&&SYM[n])e.target.outerHTML=sym(n);else if(nv(e.target.dataset?.v))e.target.outerHTML=ico(e.target.dataset.v)},true);
+
+// ---------- destaque: a faixa com todas as hunts e a escolhida em tamanho grande
+let hc=null,sel='';
+const next=()=>L.filter(c=>c.e>Date.now());
+const mine=c=>/[vt]/.test(me()?.r[c.id]?.s||'');
+// sem escolha, mostra a próxima em que a pessoa vai ou ainda pode entrar
+const cur=()=>{const a=next();return a.find(c=>c.id===sel)||a.find(c=>boss()||mine(c)||!shut(c))||a[0]};
+function rail(){const x=cur();ht('rl',next().map(c=>{const r=roster(c),s=me()?.r[c.id]?.s,z=shut(c,r);return `<button class="rt" data-s="${esc(c.id)}" aria-pressed="${c===x}"><span class="sm">${dd(c.s)}, ${hh(c.s)} às ${hh(c.e)}</span><b>${esc(c.hunt)}</b><span class="sm"><span class="dim">${r.k} de ${r.n}</span>${s==='v'?'<i>Você vai</i>':z?'<span class="dim">Fechada</span>':s==='t'?'<span class="dim">Talvez</span>':s==='n'?'<span class="dim">Não vai</span>':''}</span></button>`}).join(''))}
+function pick(i){sel=i;rail();hero();const e=$('rl'),b=e.querySelector('[aria-pressed=true]');if(b)e.scrollTo({left:b.offsetLeft-(e.clientWidth-b.offsetWidth)/2,behavior:'smooth'})}
+const blocks=ms=>{const s=Math.max(0,Math.ceil(ms/1e3)),d=Math.floor(s/86400);return [...(d?[[d,d>1?'dias':'dia']]:[]),[p2(Math.floor(s%86400/3600)),'h'],[p2(Math.floor(s%3600/60)),'min'],[p2(s%60),'s']].map(([a,b])=>`<div><b>${a}</b><small>${b}</small></div>`).join('')};
+function hero(){const n=Date.now(),a=next(),c=cur(),i=a.indexOf(c);hc=c?{...c,on:c.s<=n}:null;
+ if(!c){ht('hk',`<span class="dim">${esc(fail||(got?'Agenda livre':'Carregando as hunts…'))}</span>`);ht('hn',got?'Nenhuma hunt marcada':'SND Panelinha');ht('cd','');ht('ht',got?(boss()?'Toque em "Nova hunt" para marcar a primeira.':'Quando o líder marcar, ela aparece aqui.'):'');ht('hr','');ht('ha','');return}
+ const r=roster(c);
+ ht('hk',`<span class="tag lv">${hc.on?'Acontecendo agora':i===0?'Próxima hunt':cap(rel(c.s))}</span>${tag(c,r)}<span class="nv">${a.length>1?`<button data-go="-1" aria-label="Hunt anterior" ${i?'':'disabled'}>←</button><button data-go="1" aria-label="Próxima hunt" ${i<a.length-1?'':'disabled'}>→</button>`:''}</span>`);
+ ht('hn',`<button data-o="${esc(c.id)}" title="Ver detalhes da PT">${esc(c.hunt)}</button>`);ht('cd',blocks((hc.on?c.e:c.s)-n));
+ ht('ht',`${hc.on?'Termina':cap(dl(c.s))+', '+hm(c.s)} às ${hm(c.e)}<br><span class="dim">${ssR(c)}${c.code?', código '+esc(c.code):''}</span>`);
+ ht('hr',chips(r)+ldB(c,r));
+ ht('ha',RO?'<p class="dim">Para confirmar presença, peça ao líder um convite por e-mail como Editor.</p>':ansB(c,r))}
+function clock(){const n=Date.now(),b=lastSS(n),h=Math.floor((n-b)/H),row=(t,k,on)=>`<div class="${on?'on':''}"><span>SS+${k}</span><span>${hm(t)}</span></div>`,nx=ssDay(addD(iso(b),1)),m=Math.max(1,Math.ceil((nx-n)/6e4));
+ $('clk').textContent=`SS+${h}, ${hm(n)}`;
+ ht('kv',`<dt>Server save</dt><dd>em ${m>=60?Math.floor(m/60)+'h '+p2(m%60)+'min':m+' min'}</dd><dt>Rashid</dt><dd>${RASHID[new Date(b+off(b)).getUTCDay()]}</dd>`);
+ ht('ss',[0,1,2,3].map(i=>{const t=b+(h+i)*H;return row(t,Math.round((t-lastSS(t))/H),!i)}).join(''));
+ ht('sf',Array.from({length:24},(_,i)=>row(b+i*H,i,i===h)).join(''))}
+
+// ---------- lista de hunts
+const FW=[['','Disponíveis','Hunts disponíveis'],['*f','Fechadas','Hunts fechadas'],['*v','Minhas','Minhas hunts'],['*a','Todas','Todas as hunts']];
+const inF=(c,k)=>k==='*a'||(k==='*v'?mine(c):shut(c)===(k==='*f'));
+// hunts mexidas agora ficam no lugar até trocar de filtro, para o cartão não sumir debaixo do dedo
+const TC=new Set(),MX={},tch=i=>{TC.add(i);MX[i]=Date.now()};
+// mob de capa da hunt; sem dados da hunt, o elmo da SND
+const cover=(h,k)=>{const m=mob(h);return `<span class="pic ${k}">${m?inner(m.p):'<img src="img/snd-elmo.webp" alt="" style="image-rendering:auto">'}</span>`};
+const code=c=>c.code?`<span class="bd">${esc(c.code)}</span>`:'';
+// anel: enche conforme a hunt chega perto (24h) e esvazia enquanto ela rola
+function ring(c){const n=Date.now(),on=c.s<=n,ms=(on?c.e:c.s)-n,h=ms/H,v=on?ms/(c.e-c.s):Math.max(0,1-h/24),m=Math.max(1,Math.ceil(ms/6e4));
+ return `<div class="rg ${on?ms<6e5?'r':'g':''}"><span><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="${Math.round(v*100)} 101"/></svg><b>${m>=1440?Math.floor(m/1440)+' d':m>=60?Math.floor(m/60)+':'+p2(m%60):m+' min'}</b></span>${on?'acaba em':'começa em'}</div>`}
+function card(c,old){const n=Date.now(),r=roster(c),m=mob(c.hunt),x=old?null:clash(c);
+ return `<article class="hc pn ${old?'':c.s<=n?'lv':shut(c,r)?'fx':''}"><div class="hx">${cover(c.hunt,'big1')}<div class="hd1"><h3><button class="lk" data-o="${esc(c.id)}">${esc(c.hunt)}</button></h3>
+ <div class="r sm dim">${code(c)}<span>${m?m.c+', ':''}<span style="white-space:nowrap">${ssR(c).replace(' a SS+',' a ')}</span></span></div><p class="tm"><b>${old?dd(c.s)+', ':''}${hm(c.s)} às ${hm(c.e)}</b></p><div class="ph">${m?mobs(m).filter(q=>q!==m.p).map(q=>`<span class="pic x" title="${esc(q)}">${inner(q)}</span>`).join(''):''}${tag(c,r)}</div></div>${old?'':ring(c)}</div>
+ ${x?`<p class="sm hot">Bate com ${esc(x.hunt)}, ${hm(x.s)} às ${hm(x.e)}</p>`:''}${chips(r,old)}${old?'':ansB(c,r)+ldB(c,r)}</article>`}
+function list(){const n=Date.now(),q=$('q').value.trim().toLowerCase();if(who==='*v'&&!me())who='';
+ const U=L.filter(c=>c.e>n),hit=c=>!q||(c.hunt+' '+c.code+' '+c.note+' '+Object.values(MR).map(m=>m.r[c.id]?.n||'').join(' ')).toLowerCase().includes(q),f=U.filter(c=>(inF(c,who)||TC.has(c.id))&&hit(c)),o=L.filter(c=>c.e<=n&&(who!=='*v'||mine(c))&&hit(c)).reverse().slice(0,60),g=new Map(),F=FW.find(x=>x[0]===who)||FW[0],ct=k=>U.filter(c=>inF(c,k)).length;
+ f.forEach(c=>{const k=iso(Math.max(c.s,Math.min(n,c.e)));g.has(k)?g.get(k).push(c):g.set(k,[c])});
+ $('hpt').textContent=F[2];$('hct').textContent=pl(ct(who),'hunt','hunts');const T=P.vw==='t';
+ ht('sgv',[['c','Cards'],['t','Linha do tempo']].map(([k,l])=>`<button data-vw="${k}" aria-pressed="${(k==='t')===T}">${l}</button>`).join(''));
+ const ds=[];if(T&&f.length)for(let d=iso(lastSS(Math.max(n,f[0].s))),z=lastSS(f[f.length-1].s);ssDay(d)<=z&&ds.length<31;d=addD(d,1))ds.push(d);
+ ht('ls',T&&f.length?`<div class="tw" style="margin-top:14px">${board(ds,f)}</div>`:[...g].map(([k,v])=>{const t=new Date(k+'T12:00').getTime();return `<h3 class="dh">${cap(dl(t))}<span>${rel(t)}</span></h3><div class="cs">${v.map(c=>card(c)).join('')}</div>`}).join('')||`<p class="pn dim" style="padding:22px;margin-top:16px">${esc(!got?fail||'Carregando as hunts…':!U.length?'Nenhuma hunt marcada.':q?'Nenhuma hunt com essa busca'+(who==='*a'?'.':' aqui. Procure também em Todas.'):who==='*v'?'Você ainda não confirmou nenhuma hunt.':who==='*f'?'Nenhuma hunt fechada ainda. Quando a PT completa, ela vem para cá.':'Nenhuma hunt com vaga agora. As que completaram estão em Fechadas.')}</p>`);
+ ht('ol',o.map(c=>card(c,1)).join(''));$('on').textContent=o.length;$('od').hidden=!o.length;$('add').hidden=!boss();
+ ht('fw',FW.filter(x=>x[0]!=='*v'||me()).map(([k,t])=>`<button data-w="${k}" aria-pressed="${k===who}">${t}<b>${ct(k)}</b></button>`).join(''))}
+function agenda(){const n=Date.now(),m=me(),a=m?L.filter(c=>c.e>n&&/[vt]/.test(m.r[c.id]?.s||'')):[],mi=livres();
+ ht('ag',(!m?`<p class="dim">Entre com seu nick para ver aqui as hunts que você confirmou.</p>`:a.length?a.map(c=>{const x=a.find(o=>o!==c&&o.s<c.e&&o.e>c.s);return `<button class="ag" data-o="${esc(c.id)}"><b>${esc(c.hunt)}</b><span class="sm dim">${m.r[c.id].s==='t'?'talvez':rel(c.s)}</span><span class="sm dim">${dd(c.s)}, ${hm(c.s)} às ${hm(c.e)}</span>${x?`<span class="sm hot" style="grid-column:1/-1">Bate com ${esc(x.hunt)}</span>`:''}</button>`}).join(''):'<p class="dim">Você não confirmou nenhuma hunt ainda.</p>')+(mi.length>1?`<button data-mi="1" style="width:100%;margin-top:10px">${a.length?`Vou nas outras ${mi.length}`:`Vou nas ${mi.length} disponíveis`}</button>`:''));
+ const q=(i,t,at,k)=>`<${k||'button'} ${at}><svg aria-hidden="true"><use href="#i-${i}"/></svg>${t}</${k||'button'}>`,g=(i,t,h)=>q(i,t,`class="btn" href="#${h}"`,'a');
+ ht('qa',(boss()?q('add','Nova hunt','class="p" data-q="nova"'):'')+q('eu',m?'Meu personagem':'Entrar com nick','data-q="eu"')+g('cls','O que usar na hunt','classes')+g('sem','Ver a semana','semana')+(F&&boss()?q('pt','Copiar link de convite','data-q="conv"'):g('pt',boss()?'Chamar gente':'Quem é da PT','membros'))+g('avi','Avisos com som','avisos')+q('cop','Copiar para o Discord','data-q="disc"'))}
+
+// ---------- semana
+function board(ds,F){const n=Date.now(),b0=ssDay(ds[0]);
+ return `<div class="tb"><div class="tl h"><span>Hunt</span><div>${[0,4,8,12,16,20].map(i=>`<b>SS+${i}<small>${hm(b0+i*H)}</small></b>`).join('')}</div></div>`+ds.map(d=>{const b=ssDay(d),e=ssDay(addD(d,1)),on=n>=b&&n<e,a=F.filter(c=>c.s<e&&c.e>b);
+  return `<div class="dy ${on?'t':''}"><b>${cap(dl(b))}</b><span class="tag">${a.length?pl(a.length,'hunt','hunts'):on?'hoje, livre':'livre'}</span></div>`+a.map(c=>{const r=roster(c),s=me()?.r[c.id]?.s,x=Math.max(c.s,b),z=Math.min(c.e,e),big=z-x>2.5*H;
+   return `<div class="tl"><button class="tn" data-o="${esc(c.id)}">${cover(c.hunt,'x')}<span><b>${esc(c.hunt)}</b><small>${c.code?esc(c.code)+', ':''}${hh(c.s)} às ${hh(c.e)}</small></span></button><div class="gt">${on?`<i class="nw" style="left:${(n-b)/(e-b)*100}%"></i>`:''}<button class="wb ${c.st==='time'&&!shut(c,r)?'fa':''} ${c.e<n?'old':''}" data-o="${esc(c.id)}" title="${esc(c.hunt+', '+hm(c.s)+' às '+hm(c.e))}" style="background:${col(c.hunt)};left:${(x-b)/(e-b)*100}%;width:calc(${(z-x)/(e-b)*100}% - 2px)">${s==='v'&&big?'<svg class="ic" aria-label="Você vai"><use href="#ck"/></svg>':''}<span>${r.k} de ${r.n}</span>${shut(c,r)&&big?'<svg class="ic" aria-label="Fechada"><use href="#lk"/></svg>':''}</button></div></div>`}).join('')}).join('')+'</div>'}
+function week(){const n=Date.now(),st=addD(iso(lastSS(n)),wk*7);
+ ht('wk',board(Array.from({length:7},(_,i)=>addD(st,i)),L));$('kw').textContent=[L.some(c=>c.st==='time'&&!shut(c))?'Contorno tracejado: falta time':'',L.some(c=>shut(c))?'Cadeado: hunt fechada':''].filter(Boolean).join('. ');
+ const g=new Map();L.filter(c=>c.e>n).forEach(c=>{const k=c.hunt.toLowerCase();g.has(k)?g.get(k).push(c):g.set(k,[c])});
+ ht('bh',[...g.values()].map(a=>{const m=mob(a[0].hunt);return `<article class="dc pn"><header><h3>${esc(a[0].hunt)}</h3><span class="dim">${pl(a.length,'data','datas')}</span>${m?`<div style="margin-top:8px">${thumbs(m)}</div>`:''}</header>${a.map(c=>{const r=roster(c);return `<button class="dt" data-o="${esc(c.id)}"><span class="n"><i style="background:${col(c.hunt)}">${fmt(c.s,{weekday:'short'})}</i><b>${new Date(c.s).getDate()}</b>${fmt(c.s,{month:'short'})}</span><span><b style="font-size:17px">${hm(c.s)} às ${hm(c.e)}</b> <span class="dim">${rel(c.s)}</span><br><span class="sm dim">${ssR(c)}</span><br><span class="sm">${r.k?`${r.k} de ${r.n} na PT`:'Ninguém confirmou ainda'}${shut(c,r)?', fechada':''}</span></span></button>`}).join('')}</article>`}).join('')||'<p class="dim">Nenhuma hunt marcada.</p>')}
+
+// ---------- classes e mobs
+const avg=(o,e)=>{const i=ORD.indexOf(e);let s=0,n=0;for(const k in o){s+=MOBS[k].r[i]*o[k];n+=o[k]}return Math.round(s/n)};
+const volta=(o,e)=>Object.keys(o).filter(k=>MOBS[k].v===e);
+const cv=()=>{const c=String(P.cls??'').toUpperCase();return P.cls===''?'':nv(c)||me()?.voc||''};
+const use=()=>{const n=Date.now(),a=HUNTS.filter(m=>L.some(c=>c.e>n&&m.re.test(c.hunt)));return a.length?a:HUNTS};
+// quem fica atrás toma dano diferente de quem bloqueia
+const dfs=(m,f,v)=>{const a=f.df||m.df;return v&&a.length>1?[a[v==='EK'||v==='EM'?0:1]]:a};
+const defs=(m,f,v)=>dfs(m,f,v).map(d=>{const t=Object.entries(d.v),s=t.reduce((a,x)=>a+x[1],0);return `<div>${d.n?`<b>${d.n}</b>`:''}<div class="df">${t.map(([e,v])=>`<i style="width:${v/s*100}%;background:${ELEM[e][1]}"></i>`).join('')}</div><div class="dl">${t.map(([e,v])=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]} ${v}%</span>`).join('')}</div></div>`}).join('');
+const prot=(m,f,k)=>{const v=dfs(m,f,k)[0].v,a=Object.keys(v).filter(e=>IMB[e]&&v[e]>=9);return `Imbuement que ajuda: ${a.map(e=>`${IMB[e]} (${ELEM[e][0].toLowerCase()})`).join(', ')}.${v.dreno>=10?' Garlic Necklace segura o dreno de vida.':''}`};
+function cls(){const v=cv();
+ ht('cb0',['',...VK].map(k=>`<button data-c="${k}" aria-pressed="${k===v}">${k?`<span style="color:var(--${k});display:flex">${vi(k)}</span>`:''}${k?VOC[k]:'Todas'}</button>`).join(''));
+ ht('ct',use().map(m=>{const i=Math.min(FLR[m.t]??0,m.fl.length-1),f=m.fl[i];
+  const bars=v?USA[v].map(e=>[e,avg(f.m,e),volta(f.m,e)]).sort((a,b)=>b[1]-a[1]):[];
+  return `<article class="cc pn"><header><h3>${m.t}</h3><div style="margin-top:8px">${thumbs(m)}</div>${m.fl.length>1?`<div class="fl">${m.fl.map((x,j)=>`<button data-f="${j}" data-h="${esc(m.t)}" aria-pressed="${j===i}">${x.n}</button>`).join('')}</div>`:''}</header>
+  ${v?`<div><p class="dim">${VOC[v]}, bata com</p><p class="big" style="font-size:24px;margin:2px 0 6px">${f.k[v][0].map(e=>ELEM[e][0]).join(' ou ')}</p><p>${f.k[v][1]}</p><div style="margin-top:12px">${bars.map(([e,n,b])=>`<div class="bx"><span>${ELEM[e][0]}</span><span class="tk"><i style="width:${Math.min(100,n/1.4)}%;background:${ELEM[e][1]}"></i></span><b>${n}%</b>${b.length?`<small class="hot">${b.map(x=>x.split(' ')[0]).join(' e ')} devolve</small>`:''}</div>`).join('')}</div><p class="sm dim" style="margin-top:8px">${f.k[v][2]==='g'?'Indicação de guia, conferida com as resistências.':'Conta feita pelas resistências. Não achei guia desta classe aqui.'}</p></div>`
+  :`<div style="display:grid;gap:12px">${VK.map(k=>`<div class="ck"><span class="vo" style="--c:var(--${k})">${vi(k)}${VOC[k]}</span><div>${els(f.k[k][0])}<p class="sm dim">${f.k[k][1]}</p></div></div>`).join('')}</div>`}
+  <div style="display:grid;gap:12px"><b style="font-size:18px">${v?'Defenda, '+VOC[v]:'O que mais bate em vocês'}</b>${defs(m,f,v)}<p class="sm">${prot(m,f,v)}</p><p class="sm dim">${f.dn||m.dn}</p></div></article>`}).join(''));
+ const up=as&&boss();
+ ht('mb',use().map(m=>`<article class="cc pn"><header><h3>${m.t}</h3></header>${mobs(m).map(n=>{const b=MOBS[n],pc=up?`<label class="pic" title="Trocar a foto de ${esc(n)}">${inner(n)}<input type="file" data-p="${esc(n)}" aria-label="Foto de ${esc(n)}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`:`<span class="pic">${inner(n)}</span>`;
+  return `<div class="mb">${pc}<div><b style="font-size:18px">${n}</b><p class="sm dim">${b.hp.toLocaleString('pt-BR')} HP, ${b.xp.toLocaleString('pt-BR')} XP</p>${b.v?`<p class="sm hot">Devolve ${ELEM[b.v][0].toLowerCase()}</p>`:''}<div class="r"><a class="lkk sm" href="https://www.tibiawiki.com.br/wiki/${n.replace(/ /g,'_')}" target="_blank" rel="noopener">Ver na TibiaWiki BR</a>${up&&IM[key(n)]?`<button data-z="${esc(n)}" style="min-height:36px;padding:0 10px;font-size:14px">Tirar foto</button>`:''}</div></div>
+  <div class="mt">${ORD.map((e,j)=>`<span class="${b.v===e||!b.r[j]?'z':b.r[j]>100?'g':b.r[j]<=60?'d':''}">${ELEM[e][0]}<b>${b.r[j]}</b></span>`).join('')}</div></div>`}).join('')}</article>`).join(''));
+ $('many').hidden=$('mh').hidden=$('ou').hidden=!up;
+ ht('oul',up?VK.map(v=>`<label class="sl on" style="--c:var(--${v})"><span class="of">${vi(v)}</span><span class="nm">${VOC[v]}</span><input type="file" data-p="${VOC[v]}" aria-label="Outfit de ${VOC[v]}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`).join(''):'')}
+
+// ---------- membros
+function membros(){const n=Date.now(),b=boss(),my=myId(),a=Object.values(MR).sort((x,y)=>y.own-x.own||y.lead-x.lead||x.nick.localeCompare(y.nick));
+ ht('ml',a.map(m=>{const k=L.filter(c=>c.e>n&&m.r[c.id]?.s==='v').length;
+  return `<article class="mm pn" style="--c:var(--${m.voc})"><span class="of">${vi(m.voc)}</span><div><b>${esc(m.nick)}</b>${m.own||m.lead?` <span class="tag">${m.own?'Líder':'Vice'}</span>`:''}${m.id===my?' <span class="tag ok">Você</span>':''}<p class="sm dim">${VOC[m.voc]}${m.lvl?', level '+m.lvl:''}</p><p class="sm">${k?'Confirmou '+pl(k,'hunt','hunts'):'Nenhuma hunt confirmada'}</p>${m.man?'<p class="sm dim">Colocado pelo líder</p>':''}</div>
+  ${m.id===my?'<div class="r"><button data-me="1">Trocar nick ou vocação</button></div>':b&&!m.own?`<div class="r">${own&&!m.man?`<button data-ld="${esc(m.id)}">${m.lead?'Tirar de vice':'Tornar vice'}</button>`:''}${F&&!m.man&&(own||!m.lead)?`<button data-zp="${esc(m.id)}">Zerar PIN</button>`:''}<button data-mx="${esc(m.id)}">Remover</button></div>`:''}</article>`}).join('')||`<p class="dim">${gotM?'Ninguém entrou ainda.':esc(fail||'Carregando…')}</p>`);
+ $('iv').hidden=!b;if(F&&b)ht('ivl',`<span class="dim" style="overflow-wrap:anywhere">${esc(F.link())}</span>`)}
+
+// ---------- avisos
+let ctx=null,sing=0,last=Date.now();
+const wake=()=>{try{ctx??=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume().then(sBtn,()=>{})}catch{}sBtn()};
+function sBtn(){$('snd').textContent=!P.snd?'Som desligado':ctx?.state==='running'?'Som ligado':'Toque para liberar o som';$('snd').setAttribute('aria-pressed',P.snd)}
+function bell(){if(!P.snd||ctx?.state!=='running')return;[[659,0],[880,.18],[1319,.36]].forEach(([f,d])=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+d;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.7);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.75)})}
+const T0=document.title;
+function quiet(){clearInterval(sing);sing=0;document.title=T0}
+function alarm(k,h,t){quiet();$('ak').textContent=k;$('ah').textContent=h;$('at').textContent=t;if($('av').open)$('av').close();$('av').showModal();let i=0;bell();document.title='⚔ '+k+' '+h;
+ sing=setInterval(()=>{if(++i>20)return quiet();bell();document.title=i%2?T0:'⚔ '+k+' '+h},2000)}
+const names=a=>{const l=a.filter(v=>v==='LV').length;return [...a.filter(v=>v!=='LV').map(v=>VOC[v]),...(l?[pl(l,'vaga livre','vagas livres')]:[])].join(', ')};
+function check(){const n=Date.now();for(const c of L){if(P.aw==='*v'&&me()?.r[c.id]?.s!=='v')continue;
+ const ev=[...P.leads.map(m=>[c.s-m*6e4,m===60?'Falta 1 hora':`Faltam ${m} minutos`]),[c.s,'Começou agora'],[c.e-6e5,'Acaba em 10 minutos'],[c.e,'Claim encerrado']];
+ for(const[t,k]of ev)if(t>last&&t<=n&&n-t<3e5){const r=roster(c);alarm(k,c.hunt,`${hm(c.s)} às ${hm(c.e)}.${t<=c.s&&r.k?' Na PT: '+r.sl.filter(x=>x.p).map(x=>x.p.n).join(', ')+'.':''}${t<=c.s&&r.miss.length?' Falta '+names(r.miss)+'.':''}`)}}
+ last=n}
+function avisos(){ht('ld','<span>Avisar antes:</span>'+[60,30,15,5].map(m=>`<button data-l="${m}" aria-pressed="${P.leads.includes(m)}">${m===60?'1 hora':m+' min'}</button>`).join(''));
+ ht('aw','<span>Avisar de:</span>'+[['','Todas as hunts'],['*v','Só as que confirmei']].map(([k,t])=>`<button data-aw="${k}" aria-pressed="${k===(P.aw==='*v'?'*v':'')}">${t}</button>`).join(''));sBtn()}
+
+function head(){const m=me();ht('me',m?`<b style="color:var(--${m.voc});display:flex">${vi(m.voc)}</b><span>${esc(m.nick)}</span>`:'Entrar');$('me').className=m?'':'p';$('me').setAttribute('aria-label',m?`${m.nick}, ${VOC[m.voc]}. Trocar nick ou vocação`:'Entrar com nick e vocação');$('me2').hidden=!!m}
+function all(){lvr();head();rail();hero();list();agenda();week();cls();membros();avisos();if(sid)rsh();
+ if(want&&L.some(c=>c.id===want)){const w=want;want=null;sheet(w)}}
+let mi_=-1;
+function tick(){const n=Date.now(),m=new Date(n).getMinutes();clock();check();
+ if(hc){const on=hc.s<=n;if(n>=hc.e||on!==hc.on)return all();ht('cd',blocks((on?hc.e:hc.s)-n))}
+ if(m!==mi_){if(mi_>=0)all();mi_=m}}
+
+// ---------- gravação: uma por vez em cada documento
+const Q={};
+function wr(path,op,d){const f=()=>op==='delete'?db.doc(path).delete():db.doc(path)[op](d);return Q[path]=(Q[path]||Promise.resolve()).then(f,f)}
+async function save(path,op,d){if(!db){toast('Ainda sem conexão com os dados. Tente de novo em alguns segundos.');return false}
+ try{await wr(path,op,d);return true}catch(e){const c=e?.code;
+  if(F){if(c==='sessao'){sai();toast('Entre de novo com seu nick e PIN.')}else toast(e?.message||'Não deu para salvar agora. Tente de novo em alguns segundos.');return false}
+  if(c==='invalid_argument'&&!own){RO=true;all();toast('Sua conta ainda não pode salvar aqui. Peça ao líder um convite por e-mail como Editor e abra de novo.')}
+  else toast(c==='quota_exceeded'?'O espaço de dados do site encheu. Apague hunts antigas e tente de novo.':'Não deu para salvar agora. Tente de novo em alguns segundos.');return false}}
+// pedidos ao servidor que não são gravação de documento
+const vai=async f=>{try{await f();return true}catch(e){toast(e?.message||'Não deu certo agora. Tente de novo em alguns segundos.');return false}};
+const sai=()=>{uid=null;own=false;all()};
+const hide=()=>{clearTimeout(toT);try{$('to').hidePopover?.()}catch{}$('to').hidden=true};
+function toast(t,u){hide();$('tt').textContent=t;undo=u||null;$('tu').hidden=!u;const d=[...document.querySelectorAll('dialog[open]')].pop()||document.body;if($('to').parentNode!==d)d.append($('to'));$('to').hidden=false;try{$('to').showPopover?.()}catch{}toT=setTimeout(hide,u?9000:6000)}
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if(d.contains($('to'))){const t=$('tt').textContent,u=undo,v=!$('to').hidden;hide();document.body.append($('to'));if(v)toast(t,u)}}));
+
+// ---------- presença
+async function ans(i,s,ch){const c=L.find(x=>x.id===i),m=me();if(!c)return;if(!m)return login({i,s});
+ const o=m.r[i],p=ch||(o?{n:o.n,v:o.v,l:o.l}:{n:m.nick,v:m.voc,l:m.lvl}),out=!ch&&o?.s===s;
+ if(s==='v'&&o?.s!=='v'&&shut(c))return toast('Esta hunt acabou de fechar. Veja as outras em Disponíveis.');
+ const nw={s,t:o&&o.s===s&&o.v===p.v?o.t:Date.now(),n:p.n,v:p.v,l:p.l||0};tch(i);
+ if(!await save('members/'+m.id,'update',{r:{[i]:out?null:nw}}))return;
+ const y=me();if(y){if(out)delete y.r[i];else y.r[i]=nw;all()}
+ const volta=()=>{tch(i);return save('members/'+m.id,'update',{r:{[i]:o}})};
+ if(out)return toast('Você saiu da lista: '+c.hunt,volta);
+ if(s!=='v')return toast(o?.s==='v'?`Você saiu da PT: ${c.hunt}`:`${AN[s]}: ${c.hunt}`,o?.s==='v'?volta:null);
+ const x=L.find(q=>q.id!==i&&q.s<c.e&&q.e>c.s&&me()?.r[q.id]?.s==='v'),R=roster(c),rs=R.rs.some(q=>q.id===m.id);
+ toast(`Presença confirmada: ${c.hunt}, com ${p.n} (${VOC[p.v]}).`+(rs?` Você ficou na reserva: sem vaga de ${VOC[p.v]} no momento.`:R.full?' A PT completou e a hunt fechou.':'')+(x?` Atenção: bate com ${x.hunt}, ${hm(x.s)} às ${hm(x.e)}.`:''))}
+// avisa o que os outros mudaram enquanto a página está aberta
+let seenF=null;
+function news(){if(!got||!gotM)return;const r={},f={},n=Date.now();let t='';for(const m of Object.values(MR))for(const k in m.r)if(m.r[k].s==='v')r[m.id+' '+k]=m.r[k].n;
+ if(seenR&&boss())for(const k in r)if(!(k in seenR)){const[a,b]=k.split(' '),c=L.find(x=>x.id===b);if(a!==myId()&&c&&!MR[a].man)t=`${r[k]} vai: ${c.hunt}, ${rel(c.s)} às ${hm(c.s)}.`+(roster(c).full?' A PT completou e a hunt fechou.':'')}
+ for(const c of L)if(c.e>n)f[c.id]=shut(c);
+ if(seenF&&!t&&(me()||boss()))for(const i in f)if(i in seenF&&f[i]!==seenF[i]&&n-(MX[i]||0)>4000){const c=L.find(x=>x.id===i);t=`${!f[i]?'Abriu vaga':roster(c).full?'PT completa':'Hunt fechada'}: ${c.hunt}, ${rel(c.s)} às ${hm(c.s)}.`}
+ seenR=r;seenF=f;if(t)toast(t)}
+
+// ---------- líder: quantas pessoas, fechar e reabrir
+// a vaga muda na hora na tela; no banco vai uma gravação por vez, sempre com o último valor
+const PD={};
+async function setPt(c,pt){const p=PD[c.id]??={o:c.pt};p.v=pt;c.pt=pt;tch(c.id);all();if(p.run)return;p.run=true;let ok=true,x;
+ while(ok&&x!==p.v){x=p.v;ok=await save('claims/'+c.id,'update',{pt:x})}
+ delete PD[c.id];if(!ok){const q=L.find(y=>y.id===c.id);if(q)q.pt=p.o;all()}}
+function pes(c,n){const r=roster(c),o=c.pt,pt={...o};let t;
+ if(n>0){if(r.n>=MAX)return toast(`O máximo é ${MAX} pessoas.`);pt.LV++;t='entrou uma vaga livre, para qualquer classe'}
+ else{const e=[...r.sl].reverse().find(x=>!x.p);if(!e)return toast('A PT está completa. Tire alguém antes de diminuir.');if(r.n<2)return toast('A hunt precisa de pelo menos uma vaga.');pt[e.v]--;t='saiu a vaga '+(e.v==='LV'?'livre':'de '+VOC[e.v])}
+ setPt(c,pt);toast(`${c.hunt} agora é para ${pl(r.n+n,'pessoa','pessoas')}: ${t}.`,()=>{const q=L.find(x=>x.id===c.id);if(q)setPt(q,o)})}
+async function lk_(c){const st=c.st,fe=!c.fe,up=(a,s)=>{tch(c.id);return save('claims/'+c.id,'update',{fe:a||null,st:s})};
+ if(!await up(fe,fe?'ok':st))return;const r=roster(c);
+ toast(fe?`Hunt fechada: ${c.hunt}. Ninguém mais entra.`:r.full?`Hunt reaberta: ${c.hunt}. A PT está completa, use o + para abrir vaga.`:`Hunt reaberta: ${c.hunt}. Ela voltou para as disponíveis.`,()=>up(!fe,st))}
+
+// ---------- entrar com nick e vocação
+function lvr(){const v=voc(),h=VK.map(v=>`<label style="--c:var(--${v})"><span class="of">${vi(v)}</span>${VOC[v]}<input type="radio" name="voc" value="${v}"></label>`).join('');if(HT.lv===h)return;ht('lv',h);if(v)document.querySelector(`#lv [value=${v}]`).checked=true}
+const voc=()=>document.querySelector('#lv :checked')?.value||'';
+function lfill(c){$('lnick').value=c.n||'';$('llvl').value=c.l||'';document.querySelectorAll('#lv input').forEach(i=>i.checked=i.value===c.v)}
+let lmd='n';
+// fora do Claude: primeira vez pede nick, vocação e PIN; quem já tem cadastro só nick e PIN
+function lmode(){const e=lmd==='e'&&!me();document.querySelectorAll('[data-md]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.md===lmd));for(const i of['lvf','lll'])$(i).hidden=e;$('lch').hidden=e||!$('lch').innerHTML;$('lm').textContent='';
+ $('lok').textContent=me()?'Salvar':e?'Entrar':'Criar cadastro';$('lpt').textContent=me()?'Trocar PIN (deixe vazio para manter)':e?'PIN':'Crie um PIN de 4 a 6 números';$('lph').hidden=!!me();$('lph').textContent=e?'Esqueceu? Peça ao líder para zerar o seu PIN.':'Serve para entrar em outro aparelho. Não use a senha do Tibia.'}
+function login(p){pend=p||null;adopt='';const m=me(),one=!!(m&&p?.ch),r=one?m.r[p.i]:null;
+ $('lgt').textContent=one?'Com qual personagem?':m?'Seu personagem':'Entrar na SND';
+ $('lgs').textContent=one?'Vale só para esta hunt.':m?'É o que a PT vê quando você confirma presença.':p?'Diga quem você é para confirmar a presença.':'Escolha o nick e a vocação que a PT vai ver.';
+ lfill(r?{n:r.n,v:r.v,l:r.l}:m?{n:m.nick,v:m.voc,l:m.lvl}:{});
+ const a=m?m.ch.map((c,i)=>['c'+i,c.n,c.v]):Object.values(MR).filter(x=>x.man||x.id===lk||(!uid&&x.id.startsWith('k_'))).map(x=>[x.id,x.nick,x.voc]);
+ ht('lch',(m?a.length>1:a.length)?`<span class="dim sm" style="width:100%">${m?'Seus personagens':'Já está na lista? Toque no seu nick.'}</span>`+a.map(([i,n,v])=>`<button type="button" data-lc="${esc(i)}"><b style="color:var(--${v});display:flex">${vi(v)}</b>${esc(n)}</button>`).join(''):'');
+ $('lch').hidden=!$('lch').innerHTML;$('lok').textContent=m?'Salvar':'Entrar';$('lno').textContent=m?'Cancelar':'Só olhar';$('lout').hidden=!(m&&!uid&&!one);$('lm').textContent='';
+ if(F){const z=!m&&F.vazio;$('lmd').hidden=!!m||z;$('lpin').value='';$('lpl').hidden=one;if(z){lmd='n';$('lgt').textContent='Crie o cadastro do líder';$('lgs').textContent='Você é o primeiro a entrar, então vira o líder: marca as hunts e cuida das vagas.'}$('lout').hidden=!m||one;$('lout').textContent='Sair deste aparelho';$('lno').hidden=z;lmode()}
+ if(!$('lg').open)$('lg').showModal();$('lg').scrollTop=0}
+$('lf').onsubmit=async e=>{e.preventDefault();const n=nk($('lnick').value),v=voc(),l=Math.min(9999,Math.max(0,Math.floor(+$('llvl').value)||0)),m=me(),one=!!(m&&pend?.ch),say=t=>{$('lm').textContent=t};
+ if(!n){say('Digite o seu nick.');$('lnick').focus();return}
+ const pin=F?$('lpin').value.trim():'',ent=F&&!m&&lmd==='e';
+ if(!v&&!ent)return say('Escolha a sua vocação.');
+ if(F&&!one&&(m?pin:true)&&!/^\d{4,6}$/.test(pin)){say('O PIN tem de 4 a 6 números.');$('lpin').focus();return}
+ const dup=F&&!m?null:Object.values(MR).find(x=>x.id!==m?.id&&x.id!==adopt&&x.nick.toLowerCase()===n.toLowerCase());
+ if(dup&&!one){if(!m&&dup.man)adopt=dup.id;else return say('Já tem alguém com esse nick na lista. Se for você, peça ao líder para remover o cadastro antigo.')}
+ $('lok').disabled=true;say('');let ok;
+ const ch=[{n,v,l},...(m?.ch||[]).filter(c=>c.n.toLowerCase()!==n.toLowerCase())].slice(0,6);
+ if(one){const o=m.r[pend.i];ok=await save('members/'+m.id,'update',{ch,r:{[pend.i]:{s:o?.s||'v',t:o&&o.v===v?o.t:Date.now(),n,v,l}}})}
+ else if(m){const r={},t=Date.now();for(const c of L){const o=m.r[c.id];if(o&&c.e>t&&o.n===m.nick)r[c.id]={...o,n,v,l,t:o.v===v?o.t:t}}
+  ok=await save('members/'+m.id,'update',{nick:n,voc:v,lvl:l,ch,r,...(own?{own:true}:{})})}
+ else if(F){let w='';try{await F.entrar({nick:n,pin,voc:v,lvl:l,novo:!ent})}catch(e){w=e?.message||'Não deu certo agora. Tente de novo.'}
+  if(w){$('lok').disabled=false;return say(w)}
+  uid=F.eu;own=me()?.own===true;ok=true;const pc=pend?.s&&L.find(x=>x.id===pend.i),q=me();
+  if(pc&&!q.r[pc.id]&&!(pend.s==='v'&&shut(pc)))await save('members/'+uid,'update',{r:{[pc.id]:{s:pend.s,t:Date.now(),n:q.nick,v:q.voc,l:q.lvl}}});else pend=null}
+ else{const id=uid||lk||'k_'+rnd(),o=MR[adopt],r={};
+  if(o)for(const k in o.r)r[k]={...o.r[k],n,v:o.r[k].v===o.voc?v:o.r[k].v,l};
+  const pc=pend?.s&&L.find(x=>x.id===pend.i);if(pc&&pend.s==='v'&&shut(pc))pend=null;
+  if(pend?.s)r[pend.i]={s:pend.s,t:Date.now(),n,v,l};
+  ok=await save('members/'+id,'set',{nick:n,voc:v,lvl:l,ch,r,at:Date.now(),...(own?{own:true}:{})});
+  if(ok){if(!uid){lk=id;try{localStorage.setItem('claims-eu',id)}catch{}}if(o&&o.id!==id)save('members/'+o.id,'delete')}}
+ $('lok').disabled=false;
+ if(!ok)return say($('tt').textContent);
+ if(F&&m&&pin&&!one&&!await vai(()=>F.pin(pin)))return;
+ const c=pend?.i&&L.find(x=>x.id===pend.i);if(c)tch(c.id);pend=null;$('lg').close();all();
+ toast(c?`Presença salva: ${c.hunt}, com ${me()?.nick||n} (${VOC[me()?.voc||v]}).`:m?'Personagem salvo.':F&&own?'Você é o líder. Toque em Copiar link de convite e mande no grupo.':`Bem-vindo, ${n}! Agora toque em Vou participar nas hunts em que você vai.`)};
+$('lno').onclick=()=>{if(!me()){P.look=1;keep()}$('lg').close()};
+$('lout').onclick=()=>{if(F){$('lg').close();F.sair();sai();return toast('Você saiu deste aparelho.')}lk='';try{localStorage.removeItem('claims-eu')}catch{}all();login()};
+$('me').onclick=$('me2').onclick=()=>login();
+// na primeira visita, quem pode confirmar já vê a tela de entrada
+function first(){if(auto||!idd||!gotM||!got||me()||P.look||!(own||ced||cwr)||document.querySelector('dialog[open]'))return;auto=true;login()}
+
+// ---------- ficha da hunt
+const v2=v=>v==='LV'?'vaga livre, qualquer classe':'vaga de '+VOC[v];
+function sheet(i){sid=i;$('pn').value='';rsh();if(sid&&!$('sh').open){$('sh').showModal();$('sh').scrollTop=0}}
+function rsh(){const c=L.find(x=>x.id===sid);if(!c){sid='';if($('sh').open)$('sh').close();return}
+ const n=Date.now(),old=c.e<=n,r=roster(c),m=me(),a=m?.r[c.id],x=clash(c),b=boss(),h=mob(c.hunt),v=a?.v||m?.voc||cv();
+ const li=(p,t,bt)=>`<li style="--c:var(--${p.v})">${vi(p.v)}<span><b>${esc(p.n)}</b><small>${VOC[p.v]}${p.l?', level '+p.l:''}${t||''}</small></span><span class="r">${bt||''}${b&&!old?`<button data-rm="${esc(p.id)}" aria-label="Tirar ${esc(p.n)} da PT">Tirar</button>`:''}</span></li>`;
+ $('sht').textContent=c.hunt;
+ ht('sh1',`<div><p class="tm"><b>${cap(dl(c.s))}, <span style="white-space:nowrap">${hm(c.s)} às ${hm(c.e)}</span></b></p><p class="dim">${ssR(c)}, ${c.s<=n&&!old?'acontecendo agora':rel(c.s)}.${c.code?' Código '+esc(c.code)+'.':''}</p>${c.note?`<p style="margin-top:6px">${esc(c.note)}</p>`:''}${x&&!old?`<p class="hot" style="margin-top:6px">Bate com ${esc(x.hunt)}, ${hm(x.s)} às ${hm(x.e)}.</p>`:''}</div>
+ ${old||RO?'':`<div>${ansB(c)}${m?`<div class="r sp" style="margin-top:8px"><span class="sm">${a?.s==='v'?'Você vai com':'Seu personagem:'} <b>${esc(a?.n||m.nick)}</b> (${VOC[a?.v||m.voc]})</span><button data-ch="1" style="font-size:14px;padding:0 12px">Trocar personagem</button></div>`:''}</div>`}
+ <div><div class="r sp"><h3>Quem vai</h3>${tag(c,r)}</div>${ldB(c,r)}<ul class="ro">${r.sl.map(q=>q.p?li(q.p):`<li class="va" style="--c:var(--${q.v})">${vi(q.v)}${b&&!old?`<select data-vg="${q.v}" aria-label="Classe desta vaga">${VL.map(v=>`<option value="${v}" ${v===q.v?'selected':''}>${v==='LV'?'Qualquer classe':'Vaga de '+VOC[v]}</option>`).join('')}</select><button data-cv="${q.v}" aria-label="Tirar ${v2(q.v)}">Tirar</button>`:`<span><b>${cap(v2(q.v))}</b></span><span></span>`}</li>`).join('')}${r.rs.map(p=>li(p,', na reserva',b&&!old?`<button data-ov="${p.v}" aria-label="Abrir mais uma vaga de ${VOC[p.v]}">Abrir vaga</button>`:'')).join('')}</ul>
+ ${r.tv.length?`<p style="margin-top:10px"><b>Talvez:</b> ${r.tv.map(p=>`${esc(p.n)} (${VOC[p.v]})`).join(', ')}</p>`:''}${r.no.length?`<p class="dim" style="margin-top:6px">Não vão: ${r.no.map(p=>esc(p.n)).join(', ')}</p>`:''}</div>`);
+ $('pf').hidden=!b||old;
+ ht('pl',Object.values(MR).filter(q=>q.r[c.id]?.s!=='v').map(q=>`<option value="${esc(q.nick)}">`).join(''));
+ const F=h?h.fl.filter(f=>!f.x||f.x.test(c.hunt)):[],fs=h?(F.length?F:h.fl):[];
+ const g='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Hunt: '+c.hunt)+'&dates='+gz(c.s)+'/'+gz(c.e);
+ ht('sh2',(h?`<div class="pn" style="padding:14px"><h3>${v?'O que usar de '+VOC[v]:'O que usar'}</h3>${v?fs.map(f=>`<p style="margin-top:8px">${f.n&&fs.length>1?`<b>${f.n}:</b> `:''}${els(f.k[v][0])}<br><span class="sm dim">${f.k[v][1]}</span></p>`).join(''):''}<p style="margin-top:10px"><b>Se proteja de:</b> ${els(Object.keys(dfs(h,fs[0],v)[0].v).slice(0,4))}</p><p class="sm" style="margin-top:4px">${prot(h,fs[0],v)}</p><p style="margin-top:8px"><a class="lkk" href="#classes">Ver os números de cada mob</a></p></div>`:'')+
+ `<div class="r"><button data-d="${esc(c.id)}">Copiar para o Discord</button><a class="btn" href="${g}" target="_blank" rel="noopener">Pôr na agenda</a>${b?`<button data-e="${esc(c.id)}">Editar hunt</button><button data-x="${esc(c.id)}">Apagar</button>`:''}</div>`)}
+const gz=t=>new Date(t).toISOString().replace(/[-:]|\.\d+/g,'');
+$('pvo').innerHTML=VK.map(v=>`<option value="${v}">${VOC[v]}</option>`).join('');
+$('pn').oninput=()=>{const n=nk($('pn').value).toLowerCase(),m=Object.values(MR).find(x=>x.nick.toLowerCase()===n);if(m)$('pvo').value=m.voc};
+$('pf').onsubmit=async e=>{e.preventDefault();const c=L.find(x=>x.id===sid),n=nk($('pn').value),v=$('pvo').value;if(!c||!n)return;
+ const m=Object.values(MR).find(x=>x.nick.toLowerCase()===n.toLowerCase()||x.ch.some(k=>k.n.toLowerCase()===n.toLowerCase())),a={s:'v',t:Date.now(),n:m&&m.nick.toLowerCase()===n.toLowerCase()?m.nick:n,v,l:m&&m.voc===v?m.lvl:0};
+ if(m?await save('members/'+m.id,'update',{r:{[c.id]:a}}):await save('members/m_'+rnd(),'set',{nick:n,voc:v,lvl:0,manual:true,at:Date.now(),ch:[],r:{[c.id]:a}})){$('pn').value='';toast(`${n} está na lista: ${c.hunt}`)}};
+$('shx').onclick=()=>$('sh').close();$('sh').addEventListener('close',()=>{sid=''});
+for(const i of['sh','lg'])$(i).addEventListener('click',e=>{if(e.target===$(i))$(i).close()});
+
+// ---------- marcar e editar hunt
+const FI=['hunt','code','day','mode','sa','sb','ca','cb','st','note'];
+$('hs').innerHTML=NOMES.map(h=>`<option value="${esc(h)}">`).join('');
+function calc(){const d=$('day').value;if(!d)return null;let s,e;
+ if($('mode').value==='ss'){if($('sa').value===''||$('sb').value==='')return null;const b=ssDay(d);s=b+$('sa').value*H;e=b+$('sb').value*H}
+ else{if(!$('ca').value||!$('cb').value)return null;s=new Date(d+'T'+$('ca').value).getTime();e=new Date(d+'T'+$('cb').value).getTime();if(e<=s)e=new Date(addD(d,1)+'T'+$('cb').value).getTime()}
+ return s<e?{s,e}:null}
+function form(){const m=$('mode').value;document.querySelectorAll('[data-m]').forEach(l=>l.hidden=l.dataset.m!==m);
+ const r=calc();let t='O fim precisa ser depois do começo.';
+ if(r){const x=clash({id:edit,...r});t=`${cap(dl(r.s))}, ${hm(r.s)} às ${hm(r.e)} (${ssR(r)}).`+(x?` Atenção: bate com ${x.hunt}, ${hm(x.s)} às ${hm(x.e)}.`:'')}
+ $('pvw').textContent=t}
+const stp=(at,n)=>`<div class="stp"><button type="button" ${at}="-1" aria-label="Menos uma pessoa">−</button><span><b>${n}</b> ${n===1?'pessoa':'pessoas'}</span><button type="button" ${at}="1" aria-label="Mais uma pessoa">+</button></div>`,tot=()=>VL.reduce((a,v)=>a+(sg[v]||0),0);
+const vagas=()=>{ht('sgt',stp('data-sn',tot())+'<span class="sm dim">Escolha as classes abaixo.</span>');ht('sg',VL.map(v=>`<div style="--c:var(--${v})">${vi(v)}<span>${v==='LV'?'Qualquer classe':VOC[v]}</span><button type="button" data-sg="${v}" data-n="-1" aria-label="Menos uma ${v2(v)}">−</button><output>${sg[v]||0}</output><button type="button" data-sg="${v}" data-n="1" aria-label="Mais uma ${v2(v)}">+</button></div>`).join(''))};
+function open_(c){edit=c?c.id:null;$('ft').textContent=c?'Editar hunt':'Nova hunt';sg={...(c?c.pt:DP)};
+ const n=Date.now(),b=lastSS(c?c.s:n),a=c?ssH(c.s):Math.min(20,Math.floor((n-b)/H)+1),ss=!c||(c.s-b)%(H/2)===0&&c.e-b<=D;
+ const v={hunt:c?.hunt||'',code:c?.code||'',mode:ss&&!(c&&c.m==='cl')?'ss':'cl',sa:a,sb:c?Math.min(24,a+(c.e-c.s)/H):a+4,ca:c?hm(c.s):'20:00',cb:c?hm(c.e):'23:00',st:c?.st||'ok',note:c?.note||''};
+ v.day=v.mode==='ss'?iso(b):iso(c.s);FI.forEach(i=>$(i).value=v[i]);
+ $('fv').style.display=c||!me()?'none':'flex';$('fgo').checked=true;vagas();form();$('dg').showModal();$('dg').scrollTop=0}
+$('mode').onchange=()=>{const d=$('day').value;if($('mode').value==='cl'&&d&&$('sa').value!==''){const b=ssDay(d);$('ca').value=hm(b+$('sa').value*H);$('cb').value=hm(b+$('sb').value*H);$('day').value=iso(b+$('sa').value*H)}
+ else if(d&&$('ca').value){const s=new Date(d+'T'+$('ca').value).getTime(),b=lastSS(s);let e=new Date(d+'T'+$('cb').value).getTime();if(e<=s)e+=D;$('sa').value=ssH(s);$('sb').value=Math.min(24,ssH(s)+(e-s)/H);$('day').value=iso(b)}form()};
+$('fm').oninput=form;
+$('fm').onsubmit=async e=>{e.preventDefault();const r=calc();if(!r)return form();
+ if(!tot()){$('pvw').textContent='Deixe pelo menos uma vaga na PT.';return}
+ const nw=!edit,c={id:edit||'c'+rnd(),hunt:$('hunt').value.replace(/\s+/g,' ').trim(),code:$('code').value.trim().toUpperCase(),st:$('st').value,note:$('note').value.trim(),m:$('mode').value,pt:{...DP,...sg},fe:!!L.find(x=>x.id===edit)?.fe,...r};
+ if(!c.hunt)return;
+ if(!await save('claims/'+c.id,'set',raw(c))){$('pvw').textContent=$('tt').textContent;return}
+ const go=nw&&me()&&$('fgo').checked;$('dg').close();
+ if(go){const m=me();await save('members/'+m.id,'update',{r:{[c.id]:{s:'v',t:Date.now(),n:m.nick,v:m.voc,l:m.lvl}}})}
+ toast(nw?`Hunt marcada: ${c.hunt}. A PT já pode confirmar.`:'Hunt salva: '+c.hunt)};
+async function del(c){if($('sh').open)$('sh').close();if(await save('claims/'+c.id,'delete'))toast('Hunt apagada: '+c.hunt,()=>save('claims/'+c.id,'set',raw(c)))}
+$('cx').onclick=()=>$('dg').close();$('add').onclick=()=>open_();
+
+// ---------- fotos dos mobs
+async function send(fs,one){let ok=0;const no=[];if(!as||!db)return;toast('Enviando…');
+ for(const f of fs){const k=key(f.name.replace(/\.[^.]+$/,'')),n=one||[...Object.keys(SYM),...Object.values(VOC)].find(x=>k.includes(key(x)));if(!n){no.push(f.name);continue}
+  try{const old=IM[key(n)],u=await as.upload(f);await wr('mobs/'+key(n),'set',{img:u.id});ok++;if(old)as.delete(old).catch(()=>{})}
+  catch(e){no.push(f.name+(e?.code==='unsupported_type'?' (use PNG, GIF, JPG ou WebP)':''))}}
+ toast((ok?pl(ok,'foto salva','fotos salvas')+'. ':'')+(no.length?'Não entrou: '+no.join(', '):''))}
+// trocar a classe de uma vaga vazia, na ficha
+document.addEventListener('change',e=>{const t=e.target,o=t.dataset?.vg,c=o&&L.find(x=>x.id===sid);if(!c||o===t.value)return;const v=t.value;setPt(c,{...c.pt,[o]:c.pt[o]-1,[v]:c.pt[v]+1});$('sh1').querySelector(`[data-vg=${v}]`)?.focus()});
+document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file'||!t.files.length)return;const f=[...t.files];t.value='';send(f,t.dataset.p)});
+
+// ---------- botões
+$('ax').onclick=()=>$('av').close();$('av').addEventListener('close',quiet);
+$('tu').onclick=()=>{const u=undo;hide();u?.()};
+$('tst').onclick=()=>{wake();setTimeout(()=>alarm('Faltam 30 minutos','Teste de aviso','É assim que a hunt vai te chamar.'),150)};
+$('snd').onclick=()=>{if(ctx?.state==='running'||!P.snd)P.snd=!P.snd;keep();wake()};
+$('q').oninput=list;
+$('pv').onclick=()=>{wk--;week()};$('nx').onclick=()=>{wk++;week()};$('td').onclick=()=>{wk=0;week()};
+addEventListener('pointerdown',()=>wake(),{once:true});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,c=L.find(x=>x.id===(d.o||d.e||d.x||d.d||d.lk||(d.np&&d.i)||sid));
+ if(d.a)ans(d.i,d.a);
+ else if(d.s)pick(d.s);
+ else if(d.vw){P.vw=d.vw;keep();TC.clear();list()}
+ else if(d.q==='nova')open_();
+ else if(d.q==='eu')login();
+ else if(d.q==='conv'){try{await navigator.clipboard.writeText(F.link());toast('Link copiado. Mande no grupo da guild.')}catch{toast('Link de convite: '+F.link())}}
+ else if(d.q==='conv2'){if(await vai(()=>F.novoConvite()))toast('O link antigo não vale mais. Copie o novo e mande no grupo.')}
+ else if(d.zp){const m=MR[d.zp];if(m&&await vai(()=>F.zerar(m.id)))toast(`PIN zerado. Agora ${m.nick} toca em "Primeira vez" e cria outro.`)}
+ else if(d.md){lmd=d.md;lmode()}
+ else if(d.q==='disc'){const a=next();if(!a.length)return toast('Nenhuma hunt marcada.');
+  const ln=a=>a.map(c=>{const r=roster(c),s=Math.floor(c.s/1e3);return `<t:${s}:f> **${c.hunt}**${c.code?' ('+c.code+')':''}, PT ${r.k}/${r.n}${!shut(c,r)&&r.miss.length?', falta '+names(r.miss):''}`}).join('\n'),A=a.filter(c=>!shut(c)),B=a.filter(c=>shut(c));
+  try{await navigator.clipboard.writeText([A.length?'**Hunts da SND com vaga**\n'+ln(A):'',B.length?'**Hunts fechadas**\n'+ln(B):''].filter(Boolean).join('\n\n'));toast('Copiado. Cole no Discord.')}catch{toast('O navegador não deixou copiar.')}}
+ else if(d.np)c&&pes(c,+d.np);
+ else if(d.lk)c&&lk_(c);
+ else if(d.go){const a=next(),k=a[a.indexOf(cur())+ +d.go];if(k)pick(k.id)}
+ else if(d.o)c&&sheet(d.o);
+ else if(d.e)c&&open_(c);
+ else if(d.x)c&&del(c);
+ else if(d.ch)login({i:sid,ch:1});
+ else if(d.rm){const m=MR[d.rm],o=m?.r[sid],i=sid;if(o&&await save('members/'+m.id,'update',{r:{[i]:null}}))toast(o.n+' saiu da PT.',()=>save('members/'+m.id,'update',{r:{[i]:o}}))}
+ else if(d.ov||d.cv){const v=d.ov||d.cv;if(!c)return;const k=roster(c).n;if(d.ov?k>=MAX:k<2)return toast(d.ov?`O máximo é ${MAX} pessoas.`:'A hunt precisa de pelo menos uma vaga.');setPt(c,{...c.pt,[v]:Math.max(0,c.pt[v]+(d.ov?1:-1))})}
+ else if(d.sg){if(+d.n>0&&tot()>=MAX)return;sg[d.sg]=Math.max(0,(sg[d.sg]||0)+ +d.n);vagas()}
+ else if(d.sn){if(+d.sn>0){if(tot()<MAX)sg.LV=(sg.LV||0)+1}else if(tot()>1)sg[[...VL].reverse().find(v=>sg[v]>0)]--;vagas()}
+ else if(d.lc){const m=me(),x=m?m.ch[+d.lc.slice(1)]:MR[d.lc];if(x){lfill(m?x:{n:x.nick,v:x.voc,l:x.lvl});if(!m)adopt=x.id}}
+ else if(d.me)login();
+ else if(d.mi){const m=me(),t=Date.now(),a=livres();a.forEach(x=>tch(x.id));if(await save('members/'+m.id,'update',{r:Object.fromEntries(a.map((x,i)=>[x.id,{s:'v',t:t+i,n:m.nick,v:m.voc,l:m.lvl}]))}))toast('Presença confirmada em '+pl(a.length,'hunt','hunts')+'.',()=>save('members/'+m.id,'update',{r:Object.fromEntries(a.map(x=>[x.id,null]))}))}
+ else if(d.ld){const m=MR[d.ld];if(m&&await save('members/'+m.id,'update',{lead:!m.lead}))toast(m.lead?m.nick+' não é mais vice.':m.nick+' virou vice e pode marcar hunts.')}
+ else if(d.mx){const m=MR[d.mx];if(m&&await save('members/'+m.id,'delete'))toast(m.nick+' saiu da lista.',()=>save('members/'+m.id,'set',{...m.raw}))}
+ else if(d.z){const k=key(d.z),o=IM[k];if(await save('mobs/'+k,'delete'))as?.delete(o).catch(()=>{})}
+ else if('c'in d){P.cls=d.c;keep();cls()}
+ else if('f'in d){FLR[d.h]=+d.f;cls()}
+ else if('w'in d){who=d.w;TC.clear();list()}
+ else if('aw'in d){P.aw=d.aw;keep();avisos()}
+ else if(d.l){const m=+d.l;P.leads=P.leads.includes(m)?P.leads.filter(x=>x!==m):[...P.leads,m];keep();avisos()}
+ else if(d.d&&c){const r=roster(c),s=Math.floor(c.s/1e3),z=Math.floor(c.e/1e3),g=r.sl.filter(x=>x.p);
+  try{await navigator.clipboard.writeText(`**${c.hunt}**${c.code?' ('+c.code+')':''}\n<t:${s}:F> até <t:${z}:t> (<t:${s}:R>)\nPT ${r.k}/${r.n}${g.length?': '+g.map(x=>`${VOC[x.p.v]} ${x.p.n}`).join(', '):''}${r.full?'\nPT completa, hunt fechada.':c.fe?'\nHunt fechada.':r.miss.length?'\nFalta '+names(r.miss)+'. Quem vem?':''}`);toast('Copiado. Cole no Discord.')}catch{toast('O navegador não deixou copiar.')}}});
+
+// ---------- abas
+const TB=['hunts','semana','classes','membros','avisos'];
+function tab(){const h=TB.includes(location.hash.slice(1))?location.hash.slice(1):'hunts';TB.forEach(t=>$('v-'+t).hidden=t!==h);
+ document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+h;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ if(TC.size){TC.clear();list()}if($('sh').open)$('sh').close();const y=$('hd').offsetHeight;if(scrollY>y)scrollTo(0,y);}
+addEventListener('hashchange',tab);tab();
+
+// ---------- começo
+(async()=>{const slow=setTimeout(()=>{if(!got){fail=F?'As hunts estão demorando para carregar. Confira a internet.':'As hunts estão demorando para carregar. Confira a internet ou entre na sua conta Claude.';all()}},10000);
+ try{db=await window.claude?.use('db')}catch{}
+ if(!db){clearTimeout(slow);fail='Entre na sua conta Claude para ver as hunts.';return all()}
+ const err=e=>{clearTimeout(slow);if(!got){fail=F&&e?.message||'Não foi possível carregar as hunts. Recarregue a página.';all()}};
+ db.collection('claims').onSnapshot(s=>{clearTimeout(slow);got=true;fail='';L=s.docs.map(d=>claim(d.id,d.data())).filter(c=>c.s<c.e&&c.hunt).sort((a,b)=>a.s-b.s);
+  if(!s.metadata?.fromCache){const ids=new Set(L.map(c=>c.id));if(seenL&&!boss()){const c=L.find(x=>!seenL.has(x.id)&&x.e>Date.now());if(c)toast(`Hunt nova: ${c.hunt}, ${rel(c.s)} às ${hm(c.s)}. Você vai?`)}seenL=ids}
+  L.forEach(c=>{if(PD[c.id])c.pt=PD[c.id].v});if(!s.metadata?.fromCache)news();
+  all();first()},err);
+ db.collection('members').onSnapshot(s=>{MR=Object.fromEntries(s.docs.map(d=>[d.id,member(d.id,d.data())]));if(F){uid=F.eu;own=MR[uid]?.own===true}if(!s.metadata?.fromCache){gotM=true;news()}all();first()},()=>{gotM=true;all()});
+ db.collection('mobs').onSnapshot(s=>{IM=Object.fromEntries(s.docs.map(d=>[d.id,d.data().img]));all()},()=>{})})();
+(async()=>{let u=null;try{u=await window.claude?.use('user')}catch{}
+ if(u)[uid,own,ced,cwr]=await Promise.all([u.id(),u.isOwner(),u.canEdit(),u.can('data.write')]);else noU=!!window.claude;
+ idd=true;if(cwr===false&&!own&&!ced)RO=true;all();first()})();
+(async()=>{try{as=await window.claude?.use('assets')}catch{}if(as)all()})();
+all();clock();mi_=new Date().getMinutes();setInterval(tick,1000);
+
+// guarda o que estava aberto quando o site é atualizado
+const hot=window.claude?.hot,LF=['lnick','llvl'];
+hot?.snapshot?.(()=>({who,sel,wk,FLR,sid,edit,sg,dg:$('dg').open,lg:$('lg').open,pend,adopt,f:FI.map(i=>$(i).value),l:LF.map(i=>$(i).value),v:voc(),q:$('q').value,fgo:$('fgo').checked}));
+const back=d=>{if(!d||!d.f)return;who=d.who||'';sel=d.sel||'';wk=d.wk||0;FLR=d.FLR||{};want=d.sid||null;$('q').value=d.q||'';all();
+ if(d.dg){open_();edit=d.edit;sg=d.sg||sg;$('ft').textContent=edit?'Editar hunt':'Nova hunt';FI.forEach((i,n)=>$(i).value=d.f[n]);$('fgo').checked=d.fgo;if(edit)$('fv').style.display='none';vagas();form()}
+ if(d.lg){auto=true;login(d.pend);adopt=d.adopt||'';lfill({n:d.l[0],l:d.l[1],v:d.v})}};
+hot?.ready?hot.ready(back):back(hot?.data);
+}

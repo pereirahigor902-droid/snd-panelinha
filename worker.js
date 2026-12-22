@@ -1,0 +1,283 @@
+// Site da PT SND: entrega as páginas e guarda hunts, membros e presença no banco D1.
+// Ligações: DB (D1, obrigatória), ASSETS (arquivos do site) ou VERSAO (commit do GitHub de onde vêm os arquivos).
+const VOC = ['EK', 'RP', 'MS', 'ED', 'EM'], VG = [...VOC, 'LV'], MAX = 20;
+const REPO = 'pereirahigor902-droid/snd-panelinha';
+const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', gif: 'image/gif', png: 'image/png', jpg: 'image/jpeg', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8' };
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+
+class Erro extends Error { constructor(status, cod, msg) { super(msg); this.status = status; this.cod = cod; } }
+const json = (o, status = 200) => new Response(status === 204 ? null : JSON.stringify(o), { status, headers: { 'content-type': TIPOS.html.replace('text/html', 'application/json'), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+
+// ---------- segredos
+const enc = new TextEncoder(), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const rnd = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+async function trava(pin, sal) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(sal), iterations: 10000 }, k, 256));
+}
+const convite = () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', b = crypto.getRandomValues(new Uint8Array(10)); return [...b].map(x => a[x % a.length]).join(''); };
+
+// ---------- limpeza de tudo que chega
+const txt = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const int = (x, a, b) => Math.min(b, Math.max(a, Math.floor(+x) || 0));
+const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
+const ID = /^[\w-]{1,64}$/;
+function hunt(d) {
+  const c = { hunt: txt(d.hunt, 60), code: txt(d.code, 8).toUpperCase(), s: +d.s, e: +d.e, st: d.st === 'time' ? 'time' : 'ok', note: txt(d.note, 120), m: d.m === 'ss' ? 'ss' : 'cl', pt: Object.fromEntries(VG.map(v => [v, int(obj(d.pt)[v], 0, MAX)])) };
+  if (d.fe === true) c.fe = true;
+  const n = VG.reduce((a, v) => a + c.pt[v], 0);
+  if (!c.hunt || !(c.s > 0) || !(c.e > c.s) || c.e - c.s > 7 * 864e5 || n < 1 || n > MAX) throw new Erro(400, 'dados', 'Confira os dados da hunt.');
+  return c;
+}
+const resp = x => x && /^[vtn]$/.test(x.s) ? { s: x.s, t: Math.min(Date.now(), int(x.t, 0, 9e15)), n: txt(x.n, 30) || '?', v: VOC.includes(x.v) ? x.v : 'EK', l: int(x.l, 0, 9999) } : null;
+const pers = a => (Array.isArray(a) ? a : []).filter(c => c && VOC.includes(c.v) && txt(c.n, 30)).slice(0, 6).map(c => ({ n: txt(c.n, 30), v: c.v, l: int(c.l, 0, 9999) }));
+const igual = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+// ---------- banco
+let pronto;
+const TABELAS = [
+  'CREATE TABLE IF NOT EXISTS docs(p TEXT PRIMARY KEY, d TEXT NOT NULL, u INTEGER NOT NULL DEFAULT 1)',
+  'CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS contas(id TEXT PRIMARY KEY, nick TEXT NOT NULL UNIQUE COLLATE NOCASE, sal TEXT, pin TEXT, fora INTEGER NOT NULL DEFAULT 0)',
+  'CREATE TABLE IF NOT EXISTS sessoes(h TEXT PRIMARY KEY, id TEXT NOT NULL, em INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS freio(k TEXT PRIMARY KEY, n INTEGER NOT NULL, ate INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS fotos(id TEXT PRIMARY KEY, tipo TEXT NOT NULL, b TEXT NOT NULL)',
+  "INSERT OR IGNORE INTO meta(k,v) VALUES('v','1')"
+];
+const abre = env => {
+  if (!env.DB) throw new Erro(503, 'banco', 'O banco de dados ainda não foi ligado ao site.');
+  return pronto ??= env.DB.batch(TABELAS.map(s => env.DB.prepare(s))).catch(e => { pronto = null; throw e; });
+};
+const MUDOU = "UPDATE meta SET v=CAST(v AS INTEGER)+1 WHERE k='v'";
+const lote = (env, ...q) => env.DB.batch([...q.map(([s, ...a]) => env.DB.prepare(s).bind(...a)), env.DB.prepare(MUDOU)]);
+const le = async (env, p) => { const r = await env.DB.prepare('SELECT d,u FROM docs WHERE p=?').bind(p).first(); return r ? { d: JSON.parse(r.d), u: r.u } : null; };
+const todos = async (env, tipo) => (await env.DB.prepare('SELECT p,d FROM docs WHERE p>=? AND p<?').bind(tipo + '/', tipo + '0').all()).results.map(r => ({ id: r.p.slice(tipo.length + 1), ...JSON.parse(r.d) }));
+
+// segura quem tenta adivinhar PIN ou convite
+async function freia(env, k, max, janela) {
+  const n = Date.now(), r = await env.DB.prepare('INSERT INTO freio(k,n,ate) VALUES(?1,1,?2) ON CONFLICT(k) DO UPDATE SET n=CASE WHEN ate<?3 THEN 1 ELSE n+1 END, ate=CASE WHEN ate<?3 THEN ?2 ELSE ate END RETURNING n').bind(k, n + janela, n).first();
+  if (r.n > max) throw new Erro(429, 'calma', 'Muitas tentativas. Espere 15 minutos e tente de novo.');
+}
+const rede = async req => 'ip:' + (await sha('snd' + (req.headers.get('cf-connecting-ip') || '?'))).slice(0, 20);
+
+// quem está pedindo: sessão (já entrou), convite (abriu pelo link) ou ninguém
+async function quem(req, env) {
+  const tk = (req.headers.get('authorization') || '').replace(/^Bearer /, ''), cv = txt(req.headers.get('x-convite'), 20).toUpperCase();
+  const q = await env.DB.prepare("SELECT (SELECT v FROM meta WHERE k='v') v,(SELECT v FROM meta WHERE k='convite') c,(SELECT v FROM meta WHERE k='lider') l,(SELECT id FROM sessoes WHERE h=?) s").bind(/^[0-9a-f]{64}$/.test(tk) ? await sha(tk) : '').first();
+  return { v: +q.v, id: q.s || null, conv: q.c || '', vazio: !q.l, ok: !!q.s || (!!q.c && cv === q.c), errou: !!cv && !!q.c && cv !== q.c && !q.s };
+}
+async function eu(env, w) {
+  const m = w.id && await le(env, 'members/' + w.id);
+  if (!m) throw new Erro(401, 'sessao', 'Entre com seu nick e PIN.');
+  return { id: w.id, m, lider: m.d.own === true, chefe: m.d.own === true || m.d.lead === true };
+}
+const soChefe = x => { if (!x.chefe) throw new Erro(403, 'negado', 'Só o líder ou um vice pode fazer isso.'); };
+
+async function tudo(env, id) {
+  const [a, b, c] = await env.DB.batch([env.DB.prepare("SELECT v FROM meta WHERE k='v'"), env.DB.prepare('SELECT p,d FROM docs'), env.DB.prepare("SELECT v FROM meta WHERE k='convite'")]);
+  const o = { v: +a.results[0].v, eu: null, docs: { claims: {}, members: {}, mobs: {} } };
+  for (const r of b.results) { const [t, k] = r.p.split('/'); if (o.docs[t]) o.docs[t][k] = JSON.parse(r.d); }
+  const m = id && o.docs.members[id];
+  if (m) { o.eu = id; if (m.own || m.lead) o.convite = c.results[0]?.v || ''; }
+  return o;
+}
+
+// ---------- entrar: primeira vez cria o cadastro, depois confere o PIN
+async function entrar(req, env, w) {
+  const b = await corpo(req, 4096), nick = txt(b.nick, 30), pin = String(b.pin ?? ''), lvl = int(b.lvl, 0, 9999), voc = b.voc, agora = Date.now();
+  if (nick.length < 2) throw new Erro(400, 'dados', 'Digite o seu nick.');
+  if (!/^\d{4,6}$/.test(pin)) throw new Erro(400, 'pin', 'O PIN tem de 4 a 6 números.');
+  await freia(env, await rede(req), 60, 9e5);
+  const a = await env.DB.prepare('SELECT * FROM contas WHERE nick=?').bind(nick).first(), q = [];
+  let id, novo = false;
+  if (b.novo) {
+    if (!w.vazio && !w.ok) throw new Erro(403, 'convite', 'Peça o link de convite ao líder.');
+    if (!VOC.includes(voc)) throw new Erro(400, 'dados', 'Escolha a sua vocação.');
+    if (a && !a.fora && a.pin) throw new Erro(409, 'nick', 'Esse nick já tem cadastro. Se é você, toque em "Já tenho cadastro" e use o seu PIN.');
+    // quem o líder colocou à mão assume o próprio nome, com a presença já marcada
+    const x = (await todos(env, 'members')).find(m => igual(m.nick, nick)), zerado = a && !a.fora && !a.pin;
+    if (x && !x.manual && !(zerado && x.id === a.id)) throw new Erro(409, 'nick', 'Esse nick já tem cadastro. Peça ao líder para zerar o seu PIN.');
+    id = x ? x.id : 'u_' + rnd(8);
+    novo = (await env.DB.prepare("INSERT OR IGNORE INTO meta(k,v) VALUES('lider',?)").bind(id).run()).meta.changes === 1;
+    if (novo) q.push(["INSERT OR IGNORE INTO meta(k,v) VALUES('convite',?)", convite()]);
+    const r = {};
+    for (const [k, o] of Object.entries(obj(x?.r))) if (o) r[k] = { ...o, n: nick, v: o.v === x.voc ? voc : o.v, l: lvl || o.l };
+    const d = { nick, voc, lvl: lvl || x?.lvl || 0, ch: [{ n: nick, v: voc, l: lvl || x?.lvl || 0 }, ...pers(x?.ch).filter(c => !igual(c.n, nick))].slice(0, 6), r, at: x?.at || agora, ...(novo || x?.own ? { own: true } : {}), ...(x?.lead ? { lead: true } : {}) };
+    const sal = rnd(16);
+    q.push(['DELETE FROM contas WHERE nick=? AND id<>?', nick, id], ['INSERT INTO contas(id,nick,sal,pin,fora) VALUES(?1,?2,?3,?4,0) ON CONFLICT(id) DO UPDATE SET nick=?2,sal=?3,pin=?4,fora=0', id, nick, sal, await trava(pin, sal)],
+      ['INSERT INTO docs(p,d) VALUES(?1,?2) ON CONFLICT(p) DO UPDATE SET d=?2,u=u+1', 'members/' + id, JSON.stringify(d)]);
+  } else {
+    if (!a || a.fora) throw new Erro(404, 'nick', 'Não achei esse nick. Toque em "Primeira vez" para se cadastrar.');
+    if (!a.pin) throw new Erro(409, 'zerado', 'O seu PIN foi zerado. Toque em "Primeira vez" e crie outro.');
+    await freia(env, 'pin:' + a.id, 8, 9e5);
+    if (await trava(pin, a.sal) !== a.pin) throw new Erro(403, 'pin', 'PIN errado.');
+    id = a.id;
+    q.push(['DELETE FROM freio WHERE k=?', 'pin:' + id]);
+  }
+  const chave = rnd(32);
+  await lote(env, ...q, ['INSERT INTO sessoes(h,id,em) VALUES(?,?,?)', await sha(chave), id, agora]);
+  return { chave, ...await tudo(env, id) };
+}
+
+// ---------- gravação das hunts, dos membros e das fotos
+// a hunt está fechada? pelo líder, ou porque a PT completou (mesma conta que o site faz)
+function fechada(c, ms, k) {
+  if (c.fe === true) return true;
+  const n = { ...c.pt }; let livre = n.LV || 0, vagas = VOC.reduce((a, v) => a + (n[v] || 0), livre);
+  for (const m of ms) { const r = obj(m.r)[k]; if (r?.s !== 'v') continue; if (n[r.v] > 0) { n[r.v]--; vagas--; } else if (livre > 0) { livre--; vagas--; } }
+  return vagas <= 0;
+}
+async function grava(req, env, w) {
+  const x = await eu(env, w), b = await corpo(req, 65536), [tipo, id] = String(b.p).split('/'), op = b.op, d = obj(b.d), p = tipo + '/' + id;
+  if (!['claims', 'members', 'mobs'].includes(tipo) || !ID.test(id || '') || !['set', 'update', 'delete'].includes(op)) throw new Erro(400, 'dados', 'Pedido inválido.');
+  const meu = tipo === 'members' && id === x.id;
+  if (!meu) soChefe(x);
+  if (op === 'delete') {
+    if (tipo === 'members') {
+      if (meu || (await le(env, p))?.d.own) throw new Erro(403, 'negado', 'O líder não pode ser removido.');
+      await lote(env, ['DELETE FROM docs WHERE p=?', p], ['DELETE FROM sessoes WHERE id=?', id], ['UPDATE contas SET fora=1 WHERE id=?', id]);
+    } else await lote(env, ['DELETE FROM docs WHERE p=?', p]);
+    return tudo(env, x.id);
+  }
+  for (let i = 0; i < 6; i++) {
+    const o = await le(env, p);
+    let n; const extra = [];
+    if (op === 'update' && !o) throw new Erro(404, 'sumiu', 'Isso já foi apagado.');
+    if (tipo === 'claims') n = hunt(op === 'set' ? d : { ...o.d, ...d });
+    else if (tipo === 'mobs') { if (!ID.test(d.img || '')) throw new Erro(400, 'dados', 'Foto inválida.'); n = { img: d.img }; }
+    else if (op === 'set') {
+      // o líder coloca alguém à mão, ou desfaz uma remoção
+      if (meu || o) throw new Erro(409, 'nick', 'Esse cadastro já existe.');
+      const nick = txt(d.nick, 30), c = await env.DB.prepare('SELECT id FROM contas WHERE id=?').bind(id).first();
+      if (!nick || !VOC.includes(d.voc)) throw new Erro(400, 'dados', 'Confira o nick e a vocação.');
+      if ((await todos(env, 'members')).some(m => igual(m.nick, nick))) throw new Erro(409, 'nick', 'Já tem alguém com esse nick na lista.');
+      n = { nick, voc: d.voc, lvl: int(d.lvl, 0, 9999), ch: pers(d.ch), at: int(d.at, 0, 9e15) || Date.now(), r: {}, ...(c ? {} : { manual: true }), ...(d.lead === true && x.lider ? { lead: true } : {}) };
+      for (const [k, v] of Object.entries(obj(d.r)).slice(0, 400)) { const r = resp(v); if (ID.test(k) && r) n.r[k] = r; }
+      if (c) extra.push(['UPDATE contas SET fora=0 WHERE id=?', id]);
+    } else {
+      n = { ...o.d, r: { ...obj(o.d.r) } };
+      if (meu) {
+        const nick = 'nick' in d ? txt(d.nick, 30) : n.nick;
+        if (nick.length < 2) throw new Erro(400, 'dados', 'Digite o seu nick.');
+        if (nick !== n.nick) {
+          if ((await todos(env, 'members')).some(m => m.id !== id && igual(m.nick, nick))) throw new Erro(409, 'nick', 'Já tem alguém com esse nick na lista.');
+          extra.push(['DELETE FROM contas WHERE nick=? AND id<>? AND fora=1', nick, id], ['UPDATE contas SET nick=? WHERE id=?', nick, id]);
+        }
+        n.nick = nick;
+        if (VOC.includes(d.voc)) n.voc = d.voc;
+        if ('lvl' in d) n.lvl = int(d.lvl, 0, 9999);
+        if ('ch' in d) n.ch = pers(d.ch);
+      }
+      if ('lead' in d && x.lider && !meu) { if (d.lead === true) n.lead = true; else delete n.lead; }
+      let ms;
+      for (const [k, v] of Object.entries(obj(d.r)).slice(0, 400)) {
+        const r = resp(v);
+        if (!ID.test(k)) continue;
+        if (!r) { delete n.r[k]; continue; }
+        // página atrasada tentando entrar em hunt que acabou de fechar; voltar de um "desfazer" traz a hora antiga e passa
+        if (meu && !x.chefe && r.s === 'v' && obj(o.d.r)[k]?.s !== 'v' && r.t > Date.now() - 6e4) {
+          const c = await le(env, 'claims/' + k);
+          if (!c || fechada(c.d, ms ??= await todos(env, 'members'), k)) { if (Object.keys(d.r).length > 1) continue; throw new Erro(409, 'fechada', 'Esta hunt acabou de fechar. Veja as outras em Disponíveis.'); }
+        }
+        n.r[k] = r;
+      }
+      if (Object.keys(n.r).length > 400) n.r = Object.fromEntries(Object.entries(n.r).sort((a, b) => b[1].t - a[1].t).slice(0, 300));
+    }
+    const t = JSON.stringify(n);
+    // grava só se ninguém mexeu no mesmo cadastro no meio do caminho; se mexeu, lê de novo e repete
+    const g = o ? ['UPDATE docs SET d=?,u=u+1 WHERE p=? AND u=?', t, p, o.u] : ['INSERT OR IGNORE INTO docs(p,d) VALUES(?,?)', p, t];
+    const s = await env.DB.prepare(g[0]).bind(...g.slice(1)).run();
+    if (s.meta.changes === 1) { await lote(env, ...extra); return tudo(env, x.id); }
+  }
+  throw new Erro(409, 'ocupado', 'Muita gente mexendo ao mesmo tempo. Tente de novo.');
+}
+
+// ---------- fotos de mobs e outfits
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+const tipoFoto = u => { const h = hex(u.slice(0, 12)); return h.startsWith('89504e47') ? 'png' : h.startsWith('47494638') ? 'gif' : h.startsWith('ffd8ff') ? 'jpg' : h.startsWith('52494646') && h.slice(16) === '57454250' ? 'webp' : ''; };
+async function foto(req, env, w, url) {
+  if (req.method === 'GET') {
+    const id = url.pathname.slice(6), r = ID.test(id) && await env.DB.prepare('SELECT tipo,b FROM fotos WHERE id=?').bind(id).first();
+    if (!r) return new Response('Não achei.', { status: 404 });
+    return new Response(Uint8Array.from(atob(r.b), c => c.charCodeAt(0)), { headers: { 'content-type': TIPOS[r.tipo], 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" } });
+  }
+  soChefe(await eu(env, w));
+  if (req.method === 'DELETE') { await env.DB.prepare('DELETE FROM fotos WHERE id=?').bind(url.searchParams.get('id') || '').run(); return json({}); }
+  const u = new Uint8Array(await bytes(req, 5e5)), t = tipoFoto(u);
+  if (!t) throw new Erro(415, 'unsupported_type', 'Use PNG, GIF, JPG ou WebP.');
+  const id = rnd(16);
+  await env.DB.prepare('INSERT INTO fotos(id,tipo,b) VALUES(?,?,?)').bind(id, t, b64(u)).run();
+  return json({ id });
+}
+
+// ---------- pedidos
+async function bytes(req, max) {
+  if (+(req.headers.get('content-length') || 0) > max) throw new Erro(413, 'grande', 'Arquivo grande demais. O limite é 500 KB.');
+  const b = await req.arrayBuffer();
+  if (b.byteLength > max) throw new Erro(413, 'grande', 'Arquivo grande demais. O limite é 500 KB.');
+  return b;
+}
+async function corpo(req, max) { try { return obj(JSON.parse(new TextDecoder().decode(await bytes(req, max)))); } catch (e) { if (e instanceof Erro) throw e; throw new Erro(400, 'dados', 'Pedido inválido.'); } }
+async function api(req, env, url) {
+  await abre(env);
+  const r = url.pathname.slice(5), w = await quem(req, env), post = req.method === 'POST';
+  if (r === 'tudo' && req.method === 'GET') {
+    if (w.vazio) return json({ v: 0, vazio: true, eu: null, docs: { claims: {}, members: {}, mobs: {} } });
+    if (!w.ok) { if (w.errou) await freia(env, 'cv:' + await rede(req), 40, 9e5); throw new Erro(403, 'convite', w.errou ? 'Este convite não vale mais. Peça o link novo ao líder.' : 'Abra o site pelo link de convite da guild.'); }
+    if (url.searchParams.get('v') === String(w.v) && (url.searchParams.get('eu') || '') === (w.id || '')) return json(null, 204);
+    return json(await tudo(env, w.id));
+  }
+  if (r === 'foto') return foto(req, env, w, url);
+  if (!post) throw new Erro(404, 'rota', 'Não achei.');
+  if (r === 'entrar') return json(await entrar(req, env, w));
+  if (r === 'doc') return json(await grava(req, env, w));
+  if (r === 'sair') { if (w.id) await env.DB.prepare('DELETE FROM sessoes WHERE h=?').bind(await sha(req.headers.get('authorization').slice(7))).run(); return json({}); }
+  const x = await eu(env, w), b = await corpo(req, 4096);
+  if (r === 'pin') {
+    if (!/^\d{4,6}$/.test(String(b.pin ?? ''))) throw new Erro(400, 'pin', 'O PIN tem de 4 a 6 números.');
+    const sal = rnd(16);
+    await env.DB.prepare('UPDATE contas SET sal=?,pin=? WHERE id=?').bind(sal, await trava(String(b.pin), sal), x.id).run();
+    return json({});
+  }
+  soChefe(x);
+  if (r === 'convite') { await lote(env, ["INSERT INTO meta(k,v) VALUES('convite',?1) ON CONFLICT(k) DO UPDATE SET v=?1", convite()]); return json(await tudo(env, x.id)); }
+  if (r === 'zerar') {
+    const m = ID.test(b.id || '') && await le(env, 'members/' + b.id);
+    if (!m || m.d.own || (m.d.lead && !x.lider)) throw new Erro(403, 'negado', 'Só o líder pode fazer isso.');
+    await lote(env, ['UPDATE contas SET pin=NULL WHERE id=?', b.id], ['DELETE FROM sessoes WHERE id=?', b.id]);
+    return json(await tudo(env, x.id));
+  }
+  throw new Erro(404, 'rota', 'Não achei.');
+}
+
+// ---------- páginas
+async function pagina(req, env, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Não achei.', { status: 405 });
+  let p = url.pathname === '/' ? '/index.html' : url.pathname;
+  const ext = p.split('.').pop();
+  if (!/^\/[\w/.-]+$/.test(p) || p.includes('..') || !TIPOS[ext] || p === '/_worker.js') return Response.redirect(url.origin + '/' + url.search, 302);
+  const etag = env.VERSAO && `"${env.VERSAO}"`, vivo = ext === 'html' || ext === 'js';
+  const h = { 'content-type': TIPOS[ext], 'cache-control': vivo ? 'no-cache' : 'public, max-age=604800', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow', ...(ext === 'html' ? { 'content-security-policy': CSP } : {}), ...(etag ? { etag } : {}) };
+  if (etag && req.headers.get('if-none-match')?.includes(env.VERSAO)) return new Response(null, { status: 304, headers: h });
+  const r = env.VERSAO ? await fetch(`https://cdn.jsdelivr.net/gh/${REPO}@${env.VERSAO}/site${p}`, { cf: { cacheEverything: true, cacheTtl: 31536000 } }) : await env.ASSETS.fetch(new Request(url.origin + p));
+  if (!r.ok) return new Response('Não achei.', { status: r.status === 404 ? 404 : 502 });
+  if (!etag && r.headers.get('etag')) h.etag = r.headers.get('etag');
+  return new Response(ext === 'html' ? (await r.text()).replaceAll('%ORIGEM%', url.origin) : r.body, { headers: h });
+}
+
+const saida = {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    try {
+      if (url.pathname.startsWith('/api/')) return await api(req, env, url);
+      if (url.pathname.startsWith('/foto/')) { await abre(env); return await foto(req, env, null, url); }
+      return await pagina(req, env, url);
+    } catch (e) {
+      if (e instanceof Erro) return json({ erro: e.cod, msg: e.message }, e.status);
+      console.error(e?.stack || e);
+      return /limit/i.test(e?.message || '') ? json({ erro: 'limite', msg: 'O limite grátis de hoje acabou. O site volta sozinho às 21h.' }, 503) : json({ erro: 'servidor', msg: 'Não deu para salvar agora. Tente de novo em alguns segundos.' }, 500);
+    }
+  }
+};
+export { saida as default };
