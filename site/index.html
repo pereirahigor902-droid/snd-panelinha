@@ -59,6 +59,7 @@ nav a:hover{color:#fff}nav a[aria-current]{color:#fff;border-color:var(--cy)}
 .sl{display:grid;justify-items:center;align-content:start;gap:4px;padding:6px 1px 7px;border-radius:9px;border:1px dashed var(--c);color:var(--c);font-size:13px;letter-spacing:-.02em;font-weight:600;line-height:1.2;text-align:center}
 .sl.on{background:var(--c);border-style:solid;color:#0a0f16}.sl.rs{border-style:solid}
 .of{display:grid;place-items:center;width:46px;height:46px;border-radius:8px;overflow:hidden;background:#0a1624}.of .ic{width:26px;height:26px}.of img.ic{width:100%;height:100%}.on .of{color:var(--c)}.sl:not(.on):not(.rs) .of{opacity:.6}
+.lv{font-size:12px;font-weight:700;letter-spacing:0;font-variant-numeric:tabular-nums}.lv.q{color:#8c1500}.rs .lv.q{color:var(--no)}.xp,.xb b{white-space:nowrap}.xp{color:#e9f4ff;font-variant-numeric:tabular-nums}.xb{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:8px 0 2px;padding:9px 9px 9px 12px;border:1px solid var(--ln);border-radius:9px;line-height:1.4}.xb button{flex:none;padding:0 11px;font-size:14px}.fl_{display:flex!important;gap:8px;grid-template-columns:none}.fl_ input{width:110px}
 .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;overflow-wrap:anywhere}
 #hero .of{width:54px;height:54px}#hero .of svg{width:30px;height:30px}#hero .sl:not(.on){background:#0a1624b0}
 .ans{display:flex;gap:6px;position:relative;z-index:1}.ans button{flex:1 1 0;gap:6px;padding:0 5px;white-space:nowrap;font-size:15px;background:var(--p2)}.ans button:hover{background:var(--p3)}.ans [data-a=v]{flex:2.2 1 0;font-weight:700}.ans.q [data-a=v]{background:var(--fill);border-color:#3a9fdc}.ans.q [data-a=v]:hover{background:#0c80ca}
@@ -117,7 +118,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 .mt span{padding:5px 0;border-radius:6px;background:var(--p2);font-size:13px;line-height:1.3}.mt b{display:block;font-size:15px;font-variant-numeric:tabular-nums}@media(min-width:560px){.mt{grid-template-columns:repeat(7,minmax(0,1fr))}}.mt .g{background:#0f4a37;color:#a6f7d5}.mt .d{background:#4b2a24;color:#ffc9bd}.mt .z{background:#6d2018;color:#fff}
 .sc a,.lkk{color:#9edcff}.sc li{margin:4px 0}
 .mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px}
-.mm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;padding:14px}.mm>.of{width:58px;height:58px;border:2px solid var(--c);color:var(--c)}.mm .of svg{width:32px;height:32px}.mm b{font-size:18px;overflow-wrap:anywhere}.mm .r{grid-column:1/-1}.mm .r button{padding:0 12px;font-size:14px}
+.mm{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;padding:14px}.mm>.of{width:58px;height:58px;border:2px solid var(--c);color:var(--c)}.mm .of svg{width:32px;height:32px}.mm b{font-size:18px;overflow-wrap:anywhere}.mm .r,.crg{grid-column:1/-1}.crg{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--dim)}.crg select{color:var(--ink);font-weight:600}.cgl{margin:4px 0 0;padding-left:20px;max-width:70ch}.cgl li{margin:5px 0}.mm .r button{padding:0 12px;font-size:14px}
 ol{margin:10px 0 14px;padding-left:22px}ol li{margin:5px 0}
 
 dialog{width:min(620px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 20px);overflow:auto;padding:0;background:var(--p1);color:var(--ink);border:1px solid #35587c;border-radius:14px}
@@ -191,9 +192,10 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}form la
 </div></section>
 
 <section id="v-membros" hidden><div class="w vw">
-<div class="r sp"><h2>Quem é da PT</h2><button id="me2" class="p">Entrar</button></div>
+<div class="r sp"><h2>Quem é da PT</h2><button id="me2" class="p">Entrar</button><button id="atl" data-q="lvl" hidden>Atualizar levels</button></div>
 <div id="ml" class="mg"></div>
-<div id="iv" class="pn" style="padding:18px;margin-top:26px" hidden><h3>Chamar gente para o site</h3><p style="margin:8px 0 12px;max-width:70ch">Mande o link no grupo da guild. Quem abre vê as hunts, escolhe nick, vocação e um PIN, e já pode confirmar presença.</p><p id="ivl" class="sm"></p><div class="r" style="margin-top:12px"><button class="p" data-q="conv">Copiar link de convite</button><button data-q="conv2">Trocar o link</button></div><p class="dim sm" style="margin-top:12px;max-width:70ch">Se o link vazar, toque em Trocar o link: o antigo para de valer para quem ainda não entrou. Para colocar alguém você mesmo, abra a hunt e use "Colocar alguém na PT".</p></div>
+<details id="cgx" hidden><summary>O que cada cargo pode fazer</summary><ul class="cgl"><li><b>Líder:</b> faz tudo e escolhe o cargo de cada um.</li><li><b>Vice-líder:</b> faz tudo, menos mexer no líder e nos outros vices.</li><li><b>ADM:</b> marca e fecha hunts, cuida das vagas, da trava de XP e de quem vai na PT.</li><li><b>Membro:</b> confirma presença com o próprio personagem.</li></ul></details>
+<div id="iv" class="pn" style="padding:18px;margin-top:26px" hidden><h3>Chamar gente para o site</h3><p style="margin:8px 0 12px;max-width:70ch">Mande o link no grupo da guild. Quem abre vê as hunts, escolhe nick, vocação e um PIN, e já pode confirmar presença.</p><p id="ivl" class="sm"></p><div class="r" style="margin-top:12px"><button class="p" data-q="conv">Copiar link de convite</button><button data-q="conv2" id="ivt">Trocar o link</button></div><p class="dim sm" style="margin-top:12px;max-width:70ch">Se o link vazar, toque em Trocar o link: o antigo para de valer para quem ainda não entrou. Para colocar alguém você mesmo, abra a hunt e use "Colocar alguém na PT".</p></div>
 </div></section>
 
 <section id="v-avisos" hidden><div class="w vw">
@@ -204,14 +206,14 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}form la
 </main>
 
 <dialog id="lg" aria-labelledby="lgt"><img src="img/snd-arte.webp" alt="" width="1280" height="1280"><div class="db"><div><h2 id="lgt">Entrar na SND</h2><p class="dim" id="lgs" style="margin-top:4px"></p></div>
-<form id="lf" novalidate><div class="seg f" id="lmd" hidden><button type="button" data-md="n">Primeira vez</button><button type="button" data-md="e">Já tenho cadastro</button></div><div id="lch" class="r f"></div><label class="f">Nick do personagem<input id="lnick" required maxlength="30" autocomplete="off" placeholder="Seu nick no Tibia"></label>
+<form id="lf" novalidate><div class="seg f" id="lmd" hidden><button type="button" data-md="n">Primeira vez</button><button type="button" data-md="e">Já tenho cadastro</button></div><div id="lch" class="r f"></div><label class="f">Nick do personagem<input id="lnick" required maxlength="30" autocomplete="off" placeholder="Seu nick no Tibia"></label><p id="lnm" class="f sm dim" role="status" style="margin-top:-6px"></p>
 <fieldset class="f" id="lvf"><legend style="padding:0">Vocação</legend><div class="vs" id="lv"></div></fieldset>
-<label class="f" id="lll">Level (opcional)<input id="llvl" type="number" min="1" max="9999" inputmode="numeric"></label>
+<label class="f" id="lll">Level<input id="llvl" type="number" min="1" max="9999" inputmode="numeric"></label>
 <label class="f" id="lpl" hidden><span id="lpt">PIN</span><input id="lpin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"><span id="lph">Serve para entrar em outro aparelho. Não use a senha do Tibia.</span></label>
 <p id="lm" class="f hot" role="status"></p><div class="f r"><button class="p" id="lok" type="submit">Entrar</button><button type="button" id="lno">Só olhar</button><button type="button" id="lout" hidden>Trocar de pessoa</button></div></form></div></dialog>
 
 <dialog id="sh" aria-labelledby="sht"><div class="db"><div class="r sp"><h2 id="sht" style="flex:1"></h2><button id="shx">Voltar</button></div><div id="sh1" style="display:grid;gap:14px"></div>
-<form id="pf" class="pn" style="padding:14px" hidden><h3 class="f">Colocar alguém na PT</h3><label>Nick<input id="pn" list="pl" required maxlength="30" autocomplete="off"></label><datalist id="pl"></datalist><label>Vocação<select id="pvo"></select></label><button class="f" type="submit">Colocar na PT</button></form>
+<form id="pf" class="pn" style="padding:14px" hidden><h3 class="f">Colocar alguém na PT</h3><label class="f">Nick<input id="pn" list="pl" required maxlength="30" autocomplete="off"></label><datalist id="pl"></datalist><label>Vocação<select id="pvo"></select></label><label>Level<input id="plv" type="number" min="1" max="9999" inputmode="numeric"></label><button class="f" type="submit">Colocar na PT</button></form>
 <div id="sh2" style="display:grid;gap:14px"></div></div></dialog>
 
 <dialog id="dg" aria-labelledby="ft"><div class="db"><h2 id="ft">Nova hunt</h2><form id="fm">
@@ -224,6 +226,7 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}form la
 <p id="pvw" class="f" role="status"></p>
 <fieldset class="f"><legend style="padding:0 0 4px">Quantas pessoas na PT</legend><div class="r" id="sgt"></div><div class="sg" id="sg"></div></fieldset>
 <label>Situação<select id="st"><option value="ok">Confirmada</option><option value="time">Falta time</option></select></label><label>Observação<input id="note" maxlength="120" autocomplete="off"></label>
+<label class="f" style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px"><input id="fxp" type="checkbox" checked style="width:22px;min-height:22px;accent-color:var(--cy)">Travar level que não divide XP com a PT</label>
 <label class="f" id="fv" style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px"><input id="fgo" type="checkbox" checked style="width:22px;min-height:22px;accent-color:var(--cy)">Já confirmar a minha presença</label>
 <div class="f r"><button class="p" type="submit">Salvar hunt</button><button type="button" id="cx">Cancelar</button></div></form></div></dialog>
 

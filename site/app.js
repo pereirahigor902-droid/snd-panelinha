@@ -30,7 +30,9 @@ if(!Array.isArray(P.leads))P.leads=[30,5];
 try{lk=localStorage.getItem('claims-eu')||''}catch{}
 const keep=()=>{try{localStorage.setItem('claims-avisos',JSON.stringify(P))}catch{}};
 const myId=()=>uid||lk,me=()=>MR[myId()]||null;
-const boss=()=>!RO&&(own||noU||!!me()?.lead);
+// cargos: ADM cuida das hunts; vice também cuida dos membros; líder faz tudo e dá os cargos
+const CG={lider:'Líder',vice:'Vice-líder',adm:'ADM','':'Membro'},CO=['lider','vice','adm',''];
+const boss=()=>!RO&&(own||noU||!!me()?.cg),alto=()=>!RO&&(own||noU||me()?.cg==='vice');
 
 // troca o conteúdo só quando muda, e devolve o foco ao mesmo botão
 const HT={};
@@ -42,14 +44,16 @@ function ht(id,h){const e=$(id);if(HT[id]===h)return;const a=document.activeElem
 const DP={EK:1,RP:1,MS:1,ED:1,EM:1,LV:0}; // LV = vaga livre, de qualquer classe
 const nv=v=>Object.hasOwn(VOC,v)?v:'';
 const nk=s=>String(s??'').replace(/\s+/g,' ').trim().slice(0,30);
-const claim=(id,d)=>({code:'',note:'',st:'ok',...d,id,s:+d.s,e:+d.e,hunt:String(d.hunt||''),fe:d.fe===true,pt:d.pt&&typeof d.pt==='object'?Object.fromEntries(VL.map(v=>[v,Math.min(MAX,Math.max(0,Math.floor(+d.pt[v])||0))])):{...DP}});
+const claim=(id,d)=>({code:'',note:'',st:'ok',...d,id,s:+d.s,e:+d.e,hunt:String(d.hunt||''),fe:d.fe===true,xp:d.xp!==false,pt:d.pt&&typeof d.pt==='object'?Object.fromEntries(VL.map(v=>[v,Math.min(MAX,Math.max(0,Math.floor(+d.pt[v])||0))])):{...DP}});
 function member(id,d){const r={};for(const[k,x]of Object.entries(d.r||{}))if(x&&/^[vtn]$/.test(x.s))r[k]={s:x.s,t:+x.t||0,n:nk(x.n)||nk(d.nick)||'?',v:nv(x.v)||nv(d.voc)||'EK',l:+x.l||0};
- return{id,nick:nk(d.nick)||'?',voc:nv(d.voc)||'EK',lvl:+d.lvl||0,own:d.own===true,lead:d.lead===true,man:d.manual===true,raw:d,r,ch:(Array.isArray(d.ch)?d.ch:[]).filter(c=>c&&nv(c.v)&&nk(c.n)).slice(0,6).map(c=>({n:nk(c.n),v:c.v,l:+c.l||0}))}}
-const raw=c=>({hunt:c.hunt,code:c.code,s:c.s,e:c.e,st:c.st,note:c.note,m:c.m||'cl',pt:c.pt,...(c.fe?{fe:true}:{})});
+ return{id,nick:nk(d.nick)||'?',voc:nv(d.voc)||'EK',lvl:+d.lvl||0,own:d.own===true,cg:d.own===true?'lider':d.cg==='adm'||d.cg==='vice'?d.cg:d.lead===true?'vice':'',man:d.manual===true,raw:d,r,ch:(Array.isArray(d.ch)?d.ch:[]).filter(c=>c&&nv(c.v)&&nk(c.n)).slice(0,6).map(c=>({n:nk(c.n),v:c.v,l:+c.l||0}))}}
+const raw=c=>({hunt:c.hunt,code:c.code,s:c.s,e:c.e,st:c.st,note:c.note,m:c.m||'cl',pt:c.pt,...(c.fe?{fe:true}:{}),...(c.xp===false?{xp:false}:{})});
 const byT=(a,b)=>a.t-b.t;
+// level de agora: o do cadastro vale mais que o do dia em que a pessoa confirmou
+const lvA=(m,x)=>(x.n.toLowerCase()===m.nick.toLowerCase()?m.lvl:m.ch.find(c=>c.n.toLowerCase()===x.n.toLowerCase())?.l)||x.l||0;
 // quem vai: entra por ordem de confirmação, na vaga da sua classe ou numa vaga livre; depois disso, reserva
 function roster(c){const go=[],tv=[],no=[],sl=[],rs=[],lv=[],q=Object.fromEntries(VK.map(v=>[v,[]]));
- for(const m of Object.values(MR)){const r=m.r[c.id];if(r)(r.s==='v'?go:r.s==='t'?tv:no).push({...r,id:m.id})}
+ for(const m of Object.values(MR)){const r=m.r[c.id];if(r)(r.s==='v'?go:r.s==='t'?tv:no).push({...r,id:m.id,l:lvA(m,r)})}
  go.sort(byT);tv.sort(byT);no.sort(byT);
  for(const x of go)(q[x.v].length<c.pt[x.v]?q[x.v]:lv.length<c.pt.LV?lv:rs).push(x);
  for(const v of VK)for(let i=0;i<c.pt[v];i++)sl.push({v,p:q[v][i]||null});
@@ -59,8 +63,16 @@ function roster(c){const go=[],tv=[],no=[],sl=[],rs=[],lv=[],q=Object.fromEntrie
 // fechada: a PT completou ou o líder fechou
 const shut=(c,r=roster(c))=>c.fe||r.full;
 const seat=(r,v)=>r.sl.some(x=>!x.p&&(x.v===v||x.v==='LV'));
+// dividir XP (manual do Tibia): o menor level não pode ter menos de 2/3 do maior.
+// a faixa conta quem tem vaga e o líder, a não ser que ele marque "Não vou"; ex = quem está sendo conferido
+const xpLo=h=>Math.ceil(h*2/3),xpHi=l=>Math.floor(l*3/2);
+function xpF(c,r=roster(c),ex=''){if(c.xp===false||r.n<2)return null;
+ const s=r.sl.filter(x=>x.p&&x.p.l>0).map(x=>x.p).sort((a,b)=>b.l-a.l),hi=s[0],lo=s[s.length-1],a=s.filter(x=>x.id!==ex).map(x=>x.l),d=Object.values(MR).find(m=>m.own),o=d?.r[c.id];
+ if(d&&d.id!==ex&&o?.s!=='n'&&!s.some(x=>x.id===d.id)){const l=o?lvA(d,o):d.lvl;if(l>0)a.push(l)}
+ return{a:a.length?xpLo(Math.max(...a)):1,b:a.length?xpHi(Math.min(...a)):9999,livre:!a.length,ruim:hi&&lo.l<xpLo(hi.l)?`Não divide XP: ${hi.n} (${hi.l}) com ${lo.n} (${lo.l})`:''}}
+const cabe=(x,l)=>!x||l>=x.a&&l<=x.b;
 // hunts em que ainda cabe a minha classe e que eu não respondi
-const livres=()=>{const m=me(),n=Date.now();return m?L.filter(c=>{if(c.e<=n||m.r[c.id])return false;const r=roster(c);return !shut(c,r)&&seat(r,m.voc)}):[]};
+const livres=()=>{const m=me(),n=Date.now();return m?L.filter(c=>{if(c.e<=n||m.r[c.id])return false;const r=roster(c);return !shut(c,r)&&seat(r,m.voc)&&m.lvl>0&&cabe(xpF(c,r,m.id),m.lvl)}):[]};
 // uma lista só de claims, da PT toda; cada hunt tem a sua cor
 const PAL=['#0a6fb0','#0c7a62','#a83f7a','#8a5a14','#6a4fc4','#a5482c','#3d6b1f'];
 const col=h=>PAL[[...new Set(L.map(c=>c.hunt.toLowerCase()))].indexOf(h.toLowerCase())%PAL.length];
@@ -74,13 +86,15 @@ const ico=v=>`<svg class="ic" aria-hidden="true"><use href="#${v}"/></svg>`;
 // o outfit da classe, ou o símbolo enquanto não tiver foto
 const vi=v=>v==='LV'?ico('i-eu'):img(VOC[v])?`<img class="ic" src="${img(VOC[v])}" alt="" data-v="${v}">`:ico(v);
 const vn=v=>v==='LV'?'Livre':VOC[v];
-const face=(v,t,k='')=>`<span class="sl ${k}" style="--c:var(--${v})" title="${v==='LV'?'Vaga livre, qualquer classe':VOC[v]}"><span class="of">${vi(v)}</span><span class="nm">${esc(t)}</span></span>`;
-const chips=(r,old)=>`<div class="pt">${r.sl.map(x=>x.p?face(x.p.v,x.p.n,'on'):old?'':face(x.v,vn(x.v))).join('')}${old?'':r.rs.map(x=>face(x.v,x.n+' (reserva)','rs')).join('')}</div>`;
+const face=(v,t,k='',l)=>`<span class="sl ${k}" style="--c:var(--${v})" title="${v==='LV'?'Vaga livre, qualquer classe':VOC[v]}"><span class="of">${vi(v)}</span><span class="nm">${esc(t)}</span>${l===undefined?'':`<span class="lv ${l?'':'q'}">lvl ${l||'?'}</span>`}</span>`;
+const chips=(r,old)=>`<div class="pt">${r.sl.map(x=>x.p?face(x.p.v,x.p.n,'on',x.p.l):old?'':face(x.v,vn(x.v))).join('')}${old?'':r.rs.map(x=>face(x.v,x.n+' (reserva)','rs',x.l)).join('')}</div>`;
 const lock='<svg class="ic" aria-hidden="true"><use href="#lk"/></svg>',okI='<svg class="ic" aria-hidden="true"><use href="#ck"/></svg>';
 const tag=(c,r)=>c.e<=Date.now()?'':r.full?`<span class="tag ok">${lock}PT completa</span>`:c.fe?`<span class="tag">${lock}Fechada</span>`:c.st==='time'?'<span class="tag fa">Falta time</span>':`<span class="tag">${r.k?(r.n-r.k===1?'Falta 1':'Faltam '+(r.n-r.k)):pl(r.n,'vaga','vagas')}</span>`;
+const xpT=(c,r=roster(c))=>{const x=c.e>Date.now()?xpF(c,r):null;return !x?'':x.ruim?`<p class="sm hot">${esc(x.ruim)}</p>`:x.livre?'':`<p class="sm dim">Divide XP: level <b class="xp">${x.a} a ${x.b}</b></p>`};
 const AN={v:'Vou participar',t:'Talvez',n:'Não vou'};
 const ansB=(c,r=roster(c))=>{if(RO)return '';const m=me(),o=m?.r[c.id],s=o?.s,go=s==='v',inn=go&&r.sl.some(x=>x.p?.id===m.id),i=esc(c.id);
  if(shut(c,r))return go?`<div class="ans"><span class="gv ${inn?'':'rv'}">${inn?okI+'Você vai':'Você está na reserva'}</span><button data-a="n" data-i="${i}">Sair da PT</button></div>`:`<p class="shut">${lock}${r.full?'PT completa, hunt fechada':'O líder fechou esta hunt'}</p>`;
+ const nv_=m?(o?lvA(m,o):m.lvl):0;if(m&&!go&&nv_&&!cabe(xpF(c,r,m.id),nv_))return `<p class="shut">${lock}Seu level ${nv_} não divide XP aqui</p>`;
  const lb={...AN,v:go?(inn?AN.v:'Na reserva'):!m||seat(r,o?.v||m.voc)?AN.v:'Entrar na reserva'};
  return `<div class="ans ${s?'':'q'}" role="group" aria-label="Sua presença em ${esc(c.hunt)}">${Object.keys(AN).map(k=>`<button data-a="${k}" data-i="${i}" aria-pressed="${s===k}" ${go&&!inn&&k==='v'?'class="rv"':''}>${s===k&&k==='v'&&inn?okI:''}${lb[k]}</button>`).join('')}</div>`};
 // controles do líder: quantas pessoas e fechar ou reabrir
@@ -112,7 +126,7 @@ function hero(){const n=Date.now(),a=next(),c=cur(),i=a.indexOf(c);hc=c?{...c,on
  const r=roster(c);
  ht('hk',`<span class="tag lv">${hc.on?'Acontecendo agora':i===0?'Próxima hunt':cap(rel(c.s))}</span>${tag(c,r)}<span class="nv">${a.length>1?`<button data-go="-1" aria-label="Hunt anterior" ${i?'':'disabled'}>←</button><button data-go="1" aria-label="Próxima hunt" ${i<a.length-1?'':'disabled'}>→</button>`:''}</span>`);
  ht('hn',`<button data-o="${esc(c.id)}" title="Ver detalhes da PT">${esc(c.hunt)}</button>`);ht('cd',blocks((hc.on?c.e:c.s)-n));
- ht('ht',`${hc.on?'Termina':cap(dl(c.s))+', '+hm(c.s)} às ${hm(c.e)}<br><span class="dim">${ssR(c)}${c.code?', código '+esc(c.code):''}</span>`);
+ ht('ht',`${hc.on?'Termina':cap(dl(c.s))+', '+hm(c.s)} às ${hm(c.e)}<br><span class="dim">${ssR(c)}${c.code?', código '+esc(c.code):''}</span>${xpT(c,r)}`);
  ht('hr',chips(r)+ldB(c,r));
  ht('ha',RO?'<p class="dim">Para confirmar presença, peça ao líder um convite por e-mail como Editor.</p>':ansB(c,r))}
 function clock(){const n=Date.now(),b=lastSS(n),h=Math.floor((n-b)/H),row=(t,k,on)=>`<div class="${on?'on':''}"><span>SS+${k}</span><span>${hm(t)}</span></div>`,nx=ssDay(addD(iso(b),1)),m=Math.max(1,Math.ceil((nx-n)/6e4));
@@ -135,7 +149,7 @@ function ring(c){const n=Date.now(),on=c.s<=n,ms=(on?c.e:c.s)-n,h=ms/H,v=on?ms/(
 function card(c,old){const n=Date.now(),r=roster(c),m=mob(c.hunt),x=old?null:clash(c);
  return `<article class="hc pn ${old?'':c.s<=n?'lv':shut(c,r)?'fx':''}"><div class="hx">${cover(c.hunt,'big1')}<div class="hd1"><h3><button class="lk" data-o="${esc(c.id)}">${esc(c.hunt)}</button></h3>
  <div class="r sm dim">${code(c)}<span>${m?m.c+', ':''}<span style="white-space:nowrap">${ssR(c).replace(' a SS+',' a ')}</span></span></div><p class="tm"><b>${old?dd(c.s)+', ':''}${hm(c.s)} às ${hm(c.e)}</b></p><div class="ph">${m?mobs(m).filter(q=>q!==m.p).map(q=>`<span class="pic x" title="${esc(q)}">${inner(q)}</span>`).join(''):''}${tag(c,r)}</div></div>${old?'':ring(c)}</div>
- ${x?`<p class="sm hot">Bate com ${esc(x.hunt)}, ${hm(x.s)} às ${hm(x.e)}</p>`:''}${chips(r,old)}${old?'':ansB(c,r)+ldB(c,r)}</article>`}
+ ${x?`<p class="sm hot">Bate com ${esc(x.hunt)}, ${hm(x.s)} às ${hm(x.e)}</p>`:''}${xpT(c,r)}${chips(r,old)}${old?'':ansB(c,r)+ldB(c,r)}</article>`}
 function list(){const n=Date.now(),q=$('q').value.trim().toLowerCase();if(who==='*v'&&!me())who='';
  const U=L.filter(c=>c.e>n),hit=c=>!q||(c.hunt+' '+c.code+' '+c.note+' '+Object.values(MR).map(m=>m.r[c.id]?.n||'').join(' ')).toLowerCase().includes(q),f=U.filter(c=>(inF(c,who)||TC.has(c.id))&&hit(c)),o=L.filter(c=>c.e<=n&&(who!=='*v'||mine(c))&&hit(c)).reverse().slice(0,60),g=new Map(),F=FW.find(x=>x[0]===who)||FW[0],ct=k=>U.filter(c=>inF(c,k)).length;
  f.forEach(c=>{const k=iso(Math.max(c.s,Math.min(n,c.e)));g.has(k)?g.get(k).push(c):g.set(k,[c])});
@@ -185,11 +199,12 @@ function cls(){const v=cv();
  ht('oul',up?VK.map(v=>`<label class="sl on" style="--c:var(--${v})"><span class="of">${vi(v)}</span><span class="nm">${VOC[v]}</span><input type="file" data-p="${VOC[v]}" aria-label="Outfit de ${VOC[v]}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`).join(''):'')}
 
 // ---------- membros
-function membros(){const n=Date.now(),b=boss(),my=myId(),a=Object.values(MR).sort((x,y)=>y.own-x.own||y.lead-x.lead||x.nick.localeCompare(y.nick));
+function membros(){const n=Date.now(),b=boss(),my=myId(),al=alto(),a=Object.values(MR).sort((x,y)=>CO.indexOf(x.cg)-CO.indexOf(y.cg)||x.nick.localeCompare(y.nick));
  ht('ml',a.map(m=>{const k=L.filter(c=>c.e>n&&m.r[c.id]?.s==='v').length;
-  return `<article class="mm pn" style="--c:var(--${m.voc})"><span class="of">${vi(m.voc)}</span><div><b>${esc(m.nick)}</b>${m.own||m.lead?` <span class="tag">${m.own?'Líder':'Vice'}</span>`:''}${m.id===my?' <span class="tag ok">Você</span>':''}<p class="sm dim">${VOC[m.voc]}${m.lvl?', level '+m.lvl:''}</p><p class="sm">${k?'Confirmou '+pl(k,'hunt','hunts'):'Nenhuma hunt confirmada'}</p>${m.man?'<p class="sm dim">Colocado pelo líder</p>':''}</div>
-  ${m.id===my?'<div class="r"><button data-me="1">Trocar nick ou vocação</button></div>':b&&!m.own?`<div class="r">${own&&!m.man?`<button data-ld="${esc(m.id)}">${m.lead?'Tirar de vice':'Tornar vice'}</button>`:''}${F&&!m.man&&(own||!m.lead)?`<button data-zp="${esc(m.id)}">Zerar PIN</button>`:''}<button data-mx="${esc(m.id)}">Remover</button></div>`:''}</article>`}).join('')||`<p class="dim">${gotM?'Ninguém entrou ainda.':esc(fail||'Carregando…')}</p>`);
- $('iv').hidden=!b;if(F&&b)ht('ivl',`<span class="dim" style="overflow-wrap:anywhere">${esc(F.link())}</span>`)}
+  return `<article class="mm pn" style="--c:var(--${m.voc})"><span class="of">${vi(m.voc)}</span><div><b>${esc(m.nick)}</b>${m.cg?` <span class="tag">${CG[m.cg]}</span>`:''}${m.id===my?' <span class="tag ok">Você</span>':''}<p class="sm dim">${VOC[m.voc]}, ${m.lvl?'level '+m.lvl:'<span class="hot">falta o level</span>'}</p>${m.lvl?`<p class="sm dim">Divide XP com ${xpLo(m.lvl)} a ${xpHi(m.lvl)}</p>`:''}<p class="sm">${k?'Confirmou '+pl(k,'hunt','hunts'):'Nenhuma hunt confirmada'}</p>${m.man?'<p class="sm dim">Colocado pelo líder</p>':''}</div>
+  ${b&&m.man?`<form class="r fl_" data-fl="${esc(m.id)}"><input type="number" min="1" max="9999" inputmode="numeric" value="${m.lvl||''}" placeholder="Level" aria-label="Level de ${esc(m.nick)}"><button>Salvar level</button></form>`:''}
+  ${m.id===my?'<div class="r"><button data-me="1">Trocar nick, vocação ou level</button></div>':m.own?'':`${al&&!m.man&&(own||m.cg!=='vice')?`<label class="crg">Cargo<select data-cg="${esc(m.id)}">${(own?['','adm','vice']:['','adm']).map(k=>`<option value="${k}" ${k===m.cg?'selected':''}>${CG[k]}</option>`).join('')}</select></label>`:''}${al&&(own||m.cg!=='vice')||b&&m.man?`<div class="r">${F&&!m.man?`<button data-zp="${esc(m.id)}">Zerar PIN</button>`:''}<button data-mx="${esc(m.id)}">Remover</button></div>`:''}`}</article>`}).join('')||`<p class="dim">${gotM?'Ninguém entrou ainda.':esc(fail||'Carregando…')}</p>`);
+ $('iv').hidden=!b;$('atl').hidden=!(F&&b&&a.length);$('cgx').hidden=!b;if($('ivt'))$('ivt').hidden=!al;if(F&&b)ht('ivl',`<span class="dim" style="overflow-wrap:anywhere">${esc(F.link())}</span>`)}
 
 // ---------- avisos
 let ctx=null,sing=0,last=Date.now();
@@ -233,8 +248,10 @@ document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{i
 
 // ---------- presença
 async function ans(i,s,ch){const c=L.find(x=>x.id===i),m=me();if(!c)return;if(!m)return login({i,s});
- const o=m.r[i],p=ch||(o?{n:o.n,v:o.v,l:o.l}:{n:m.nick,v:m.voc,l:m.lvl}),out=!ch&&o?.s===s;
+ const o=m.r[i],p={...(ch||(o?{n:o.n,v:o.v,l:o.l}:{n:m.nick,v:m.voc,l:m.lvl}))},out=!ch&&o?.s===s;
  if(s==='v'&&o?.s!=='v'&&shut(c))return toast('Esta hunt acabou de fechar. Veja as outras em Disponíveis.');
+ if(!out&&o)p.l=lvA(m,o)||p.l;
+ if(s==='v'&&!out){if(!p.l)return login({i,s,lv:1});const fx=xpF(c,roster(c),m.id);if(o?.s!=='v'&&!cabe(fx,p.l))return toast(`Level ${p.l} não divide XP em ${c.hunt}. Precisa ser de ${fx.a} a ${fx.b}.`)}
  const nw={s,t:o&&o.s===s&&o.v===p.v?o.t:Date.now(),n:p.n,v:p.v,l:p.l||0};tch(i);
  if(!await save('members/'+m.id,'update',{r:{[i]:out?null:nw}}))return;
  const y=me();if(y){if(out)delete y.r[i];else y.r[i]=nw;all()}
@@ -242,13 +259,14 @@ async function ans(i,s,ch){const c=L.find(x=>x.id===i),m=me();if(!c)return;if(!m
  if(out)return toast('Você saiu da lista: '+c.hunt,volta);
  if(s!=='v')return toast(o?.s==='v'?`Você saiu da PT: ${c.hunt}`:`${AN[s]}: ${c.hunt}`,o?.s==='v'?volta:null);
  const x=L.find(q=>q.id!==i&&q.s<c.e&&q.e>c.s&&me()?.r[q.id]?.s==='v'),R=roster(c),rs=R.rs.some(q=>q.id===m.id);
- toast(`Presença confirmada: ${c.hunt}, com ${p.n} (${VOC[p.v]}).`+(rs?` Você ficou na reserva: sem vaga de ${VOC[p.v]} no momento.`:R.full?' A PT completou e a hunt fechou.':'')+(x?` Atenção: bate com ${x.hunt}, ${hm(x.s)} às ${hm(x.e)}.`:''))}
+ toast(`Presença confirmada: ${c.hunt}, com ${p.n} (${VOC[p.v]}, level ${p.l}).`+(rs?` Você ficou na reserva: sem vaga de ${VOC[p.v]} no momento.`:R.full?' A PT completou e a hunt fechou.':'')+(x?` Atenção: bate com ${x.hunt}, ${hm(x.s)} às ${hm(x.e)}.`:''))}
 // avisa o que os outros mudaram enquanto a página está aberta
-let seenF=null;
+let seenF=null,seenC=null;
 function news(){if(!got||!gotM)return;const r={},f={},n=Date.now();let t='';for(const m of Object.values(MR))for(const k in m.r)if(m.r[k].s==='v')r[m.id+' '+k]=m.r[k].n;
  if(seenR&&boss())for(const k in r)if(!(k in seenR)){const[a,b]=k.split(' '),c=L.find(x=>x.id===b);if(a!==myId()&&c&&!MR[a].man)t=`${r[k]} vai: ${c.hunt}, ${rel(c.s)} às ${hm(c.s)}.`+(roster(c).full?' A PT completou e a hunt fechou.':'')}
  for(const c of L)if(c.e>n)f[c.id]=shut(c);
  if(seenF&&!t&&(me()||boss()))for(const i in f)if(i in seenF&&f[i]!==seenF[i]&&n-(MX[i]||0)>4000){const c=L.find(x=>x.id===i);t=`${!f[i]?'Abriu vaga':roster(c).full?'PT completa':'Hunt fechada'}: ${c.hunt}, ${rel(c.s)} às ${hm(c.s)}.`}
+ const mc=me()?.cg??null;if(seenC!==null&&mc&&mc!==seenC)t=`Agora você é ${CG[mc]} no site.`;seenC=mc;
  seenR=r;seenF=f;if(t)toast(t)}
 
 // ---------- líder: quantas pessoas, fechar e reabrir
@@ -276,7 +294,8 @@ function lmode(){const e=lmd==='e'&&!me();document.querySelectorAll('[data-md]')
 function login(p){pend=p||null;adopt='';const m=me(),one=!!(m&&p?.ch),r=one?m.r[p.i]:null;
  $('lgt').textContent=one?'Com qual personagem?':m?'Seu personagem':'Entrar na SND';
  $('lgs').textContent=one?'Vale só para esta hunt.':m?'É o que a PT vê quando você confirma presença.':p?'Diga quem você é para confirmar a presença.':'Escolha o nick e a vocação que a PT vai ver.';
- lfill(r?{n:r.n,v:r.v,l:r.l}:m?{n:m.nick,v:m.voc,l:m.lvl}:{});
+ if(p?.lv)$('lgs').textContent='Falta o seu level. É ele que mostra se a PT divide XP.';$('lnm').textContent='';
+ lfill(r?{n:r.n,v:r.v,l:lvA(m,r)}:m?{n:m.nick,v:m.voc,l:m.lvl}:{});
  const a=m?m.ch.map((c,i)=>['c'+i,c.n,c.v]):Object.values(MR).filter(x=>x.man||x.id===lk||(!uid&&x.id.startsWith('k_'))).map(x=>[x.id,x.nick,x.voc]);
  ht('lch',(m?a.length>1:a.length)?`<span class="dim sm" style="width:100%">${m?'Seus personagens':'Já está na lista? Toque no seu nick.'}</span>`+a.map(([i,n,v])=>`<button type="button" data-lc="${esc(i)}"><b style="color:var(--${v});display:flex">${vi(v)}</b>${esc(n)}</button>`).join(''):'');
  $('lch').hidden=!$('lch').innerHTML;$('lok').textContent=m?'Salvar':'Entrar';$('lno').textContent=m?'Cancelar':'Só olhar';$('lout').hidden=!(m&&!uid&&!one);$('lm').textContent='';
@@ -287,6 +306,8 @@ $('lf').onsubmit=async e=>{e.preventDefault();const n=nk($('lnick').value),v=voc
  const pin=F?$('lpin').value.trim():'',ent=F&&!m&&lmd==='e';
  if(!v&&!ent)return say('Escolha a sua vocação.');
  if(F&&!one&&(m?pin:true)&&!/^\d{4,6}$/.test(pin)){say('O PIN tem de 4 a 6 números.');$('lpin').focus();return}
+ if(!ent&&l<1){say('Digite o level. É ele que mostra quem divide XP.');$('llvl').focus();return}
+ if(one){const c=L.find(x=>x.id===pend.i),fx=c&&xpF(c,roster(c),m.id);if(c&&!cabe(fx,l))return say(`Level ${l} não divide XP nesta hunt. Precisa ser de ${fx.a} a ${fx.b}.`)}
  const dup=F&&!m?null:Object.values(MR).find(x=>x.id!==m?.id&&x.id!==adopt&&x.nick.toLowerCase()===n.toLowerCase());
  if(dup&&!one){if(!m&&dup.man)adopt=dup.id;else return say('Já tem alguém com esse nick na lista. Se for você, peça ao líder para remover o cadastro antigo.')}
  $('lok').disabled=true;say('');let ok;
@@ -296,35 +317,40 @@ $('lf').onsubmit=async e=>{e.preventDefault();const n=nk($('lnick').value),v=voc
   ok=await save('members/'+m.id,'update',{nick:n,voc:v,lvl:l,ch,r,...(own?{own:true}:{})})}
  else if(F){let w='';try{await F.entrar({nick:n,pin,voc:v,lvl:l,novo:!ent})}catch(e){w=e?.message||'Não deu certo agora. Tente de novo.'}
   if(w){$('lok').disabled=false;return say(w)}
-  uid=F.eu;own=me()?.own===true;ok=true;const pc=pend?.s&&L.find(x=>x.id===pend.i),q=me();
-  if(pc&&!q.r[pc.id]&&!(pend.s==='v'&&shut(pc)))await save('members/'+uid,'update',{r:{[pc.id]:{s:pend.s,t:Date.now(),n:q.nick,v:q.voc,l:q.lvl}}});else pend=null}
+  uid=F.eu;own=me()?.own===true;ok=true}
  else{const id=uid||lk||'k_'+rnd(),o=MR[adopt],r={};
   if(o)for(const k in o.r)r[k]={...o.r[k],n,v:o.r[k].v===o.voc?v:o.r[k].v,l};
-  const pc=pend?.s&&L.find(x=>x.id===pend.i);if(pc&&pend.s==='v'&&shut(pc))pend=null;
-  if(pend?.s)r[pend.i]={s:pend.s,t:Date.now(),n,v,l};
-  ok=await save('members/'+id,'set',{nick:n,voc:v,lvl:l,ch,r,at:Date.now(),...(own?{own:true}:{})});
-  if(ok){if(!uid){lk=id;try{localStorage.setItem('claims-eu',id)}catch{}}if(o&&o.id!==id)save('members/'+o.id,'delete')}}
+  const dn={nick:n,voc:v,lvl:l,ch,r,at:Date.now(),...(own?{own:true}:{})};ok=await save('members/'+id,'set',dn);
+  if(ok){MR[id]??=member(id,dn);if(!uid){lk=id;try{localStorage.setItem('claims-eu',id)}catch{}}if(o&&o.id!==id)save('members/'+o.id,'delete')}}
  $('lok').disabled=false;
  if(!ok)return say($('tt').textContent);
  if(F&&m&&pin&&!one&&!await vai(()=>F.pin(pin)))return;
+ if(!one&&pend?.s){const q=pend,y=me();pend=null;if(m&&y){y.nick=n;y.voc=v;y.lvl=l}$('lg').close();all();if(y&&y.r[q.i]?.s!==q.s)return ans(q.i,q.s)}
  const c=pend?.i&&L.find(x=>x.id===pend.i);if(c)tch(c.id);pend=null;$('lg').close();all();
- toast(c?`Presença salva: ${c.hunt}, com ${me()?.nick||n} (${VOC[me()?.voc||v]}).`:m?'Personagem salvo.':F&&own?'Você é o líder. Toque em Copiar link de convite e mande no grupo.':`Bem-vindo, ${n}! Agora toque em Vou participar nas hunts em que você vai.`)};
+ toast(c?`Presença salva: ${c.hunt}, com ${me()?.nick||n} (${VOC[me()?.voc||v]}).`:m?'Personagem salvo.'+(q=>q.length?` Atenção: ${q[0]}.`:'')(L.filter(x=>x.e>Date.now()&&me()?.r[x.id]?.s==='v').map(x=>xpF(x)?.ruim).filter(Boolean)):F&&own?'Você é o líder. Toque em Copiar link de convite e mande no grupo.':`Bem-vindo, ${n}! Agora toque em Vou participar nas hunts em que você vai.`)};
 $('lno').onclick=()=>{if(!me()){P.look=1;keep()}$('lg').close()};
 $('lout').onclick=()=>{if(F){$('lg').close();F.sair();sai();return toast('Você saiu deste aparelho.')}lk='';try{localStorage.removeItem('claims-eu')}catch{}all();login()};
 $('me').onclick=$('me2').onclick=()=>login();
 // na primeira visita, quem pode confirmar já vê a tela de entrada
-function first(){if(auto||!idd||!gotM||!got||me()||P.look||!(own||ced||cwr)||document.querySelector('dialog[open]'))return;auto=true;login()}
+// fora do Claude: vocação e level vêm do próprio Tibia pelo nick
+let nkN=0;async function puxa(n,f){if(!F||nk(n).length<2)return;const k=++nkN;try{const x=await F.nick(nk(n));if(k===nkN)f(x)}catch{if(k===nkN)f(null)}}
+$('lnick').onchange=()=>{if(!F||lmd==='e'&&!me())return;$('lnm').textContent='Procurando no Tibia…';puxa($('lnick').value,x=>{if(!x||!$('lg').open){$('lnm').textContent='';return}
+ if(!x.nick){$('lnm').textContent='Não achei esse nick no Tibia. Confira, ou preencha o level à mão.';return}
+ $('lnick').value=x.nick;$('llvl').value=x.lvl||'';if(x.voc)document.querySelector(`#lv [value=${x.voc}]`).checked=true;$('lnm').textContent=`Achei no Tibia: ${VOC[x.voc]||'sem vocação'}, level ${x.lvl}, ${x.mundo}.`})};
+let nvz=false;
+function first(){if(F&&!nvz&&gotM&&boss()&&Object.values(MR).some(m=>!m.lvl)){nvz=true;F.niveis().catch(()=>{})} // busca os levels que faltam
+ if(auto||!idd||!gotM||!got||me()||P.look||!(own||ced||cwr)||document.querySelector('dialog[open]'))return;auto=true;login()}
 
 // ---------- ficha da hunt
 const v2=v=>v==='LV'?'vaga livre, qualquer classe':'vaga de '+VOC[v];
-function sheet(i){sid=i;$('pn').value='';rsh();if(sid&&!$('sh').open){$('sh').showModal();$('sh').scrollTop=0}}
+function sheet(i){sid=i;$('pn').value=$('plv').value='';rsh();if(sid&&!$('sh').open){$('sh').showModal();$('sh').scrollTop=0}}
 function rsh(){const c=L.find(x=>x.id===sid);if(!c){sid='';if($('sh').open)$('sh').close();return}
  const n=Date.now(),old=c.e<=n,r=roster(c),m=me(),a=m?.r[c.id],x=clash(c),b=boss(),h=mob(c.hunt),v=a?.v||m?.voc||cv();
- const li=(p,t,bt)=>`<li style="--c:var(--${p.v})">${vi(p.v)}<span><b>${esc(p.n)}</b><small>${VOC[p.v]}${p.l?', level '+p.l:''}${t||''}</small></span><span class="r">${bt||''}${b&&!old?`<button data-rm="${esc(p.id)}" aria-label="Tirar ${esc(p.n)} da PT">Tirar</button>`:''}</span></li>`;
+ const li=(p,t,bt)=>`<li style="--c:var(--${p.v})">${vi(p.v)}<span><b>${esc(p.n)}</b><small>${VOC[p.v]}, ${p.l?'level '+p.l:'<span class="hot">falta o level</span>'}${t||''}</small></span><span class="r">${bt||''}${b&&!old?`<button data-rm="${esc(p.id)}" aria-label="Tirar ${esc(p.n)} da PT">Tirar</button>`:''}</span></li>`;
  $('sht').textContent=c.hunt;
  ht('sh1',`<div><p class="tm"><b>${cap(dl(c.s))}, <span style="white-space:nowrap">${hm(c.s)} às ${hm(c.e)}</span></b></p><p class="dim">${ssR(c)}, ${c.s<=n&&!old?'acontecendo agora':rel(c.s)}.${c.code?' Código '+esc(c.code)+'.':''}</p>${c.note?`<p style="margin-top:6px">${esc(c.note)}</p>`:''}${x&&!old?`<p class="hot" style="margin-top:6px">Bate com ${esc(x.hunt)}, ${hm(x.s)} às ${hm(x.e)}.</p>`:''}</div>
- ${old||RO?'':`<div>${ansB(c)}${m?`<div class="r sp" style="margin-top:8px"><span class="sm">${a?.s==='v'?'Você vai com':'Seu personagem:'} <b>${esc(a?.n||m.nick)}</b> (${VOC[a?.v||m.voc]})</span><button data-ch="1" style="font-size:14px;padding:0 12px">Trocar personagem</button></div>`:''}</div>`}
- <div><div class="r sp"><h3>Quem vai</h3>${tag(c,r)}</div>${ldB(c,r)}<ul class="ro">${r.sl.map(q=>q.p?li(q.p):`<li class="va" style="--c:var(--${q.v})">${vi(q.v)}${b&&!old?`<select data-vg="${q.v}" aria-label="Classe desta vaga">${VL.map(v=>`<option value="${v}" ${v===q.v?'selected':''}>${v==='LV'?'Qualquer classe':'Vaga de '+VOC[v]}</option>`).join('')}</select><button data-cv="${q.v}" aria-label="Tirar ${v2(q.v)}">Tirar</button>`:`<span><b>${cap(v2(q.v))}</b></span><span></span>`}</li>`).join('')}${r.rs.map(p=>li(p,', na reserva',b&&!old?`<button data-ov="${p.v}" aria-label="Abrir mais uma vaga de ${VOC[p.v]}">Abrir vaga</button>`:'')).join('')}</ul>
+ ${old||RO?'':`<div>${ansB(c)}${m?`<div class="r sp" style="margin-top:8px"><span class="sm">${a?.s==='v'?'Você vai com':'Seu personagem:'} <b>${esc(a?.n||m.nick)}</b> (${VOC[a?.v||m.voc]}, level ${(a?lvA(m,a):m.lvl)||'?'})</span><button data-ch="1" style="font-size:14px;padding:0 12px">Trocar personagem</button></div>`:''}</div>`}
+ <div><div class="r sp"><h3>Quem vai</h3>${tag(c,r)}</div>${ldB(c,r)}${old?'':xpB(c,r,b)}<ul class="ro">${r.sl.map(q=>q.p?li(q.p):`<li class="va" style="--c:var(--${q.v})">${vi(q.v)}${b&&!old?`<select data-vg="${q.v}" aria-label="Classe desta vaga">${VL.map(v=>`<option value="${v}" ${v===q.v?'selected':''}>${v==='LV'?'Qualquer classe':'Vaga de '+VOC[v]}</option>`).join('')}</select><button data-cv="${q.v}" aria-label="Tirar ${v2(q.v)}">Tirar</button>`:`<span><b>${cap(v2(q.v))}</b></span><span></span>`}</li>`).join('')}${r.rs.map(p=>li(p,', na reserva',b&&!old?`<button data-ov="${p.v}" aria-label="Abrir mais uma vaga de ${VOC[p.v]}">Abrir vaga</button>`:'')).join('')}</ul>
  ${r.tv.length?`<p style="margin-top:10px"><b>Talvez:</b> ${r.tv.map(p=>`${esc(p.n)} (${VOC[p.v]})`).join(', ')}</p>`:''}${r.no.length?`<p class="dim" style="margin-top:6px">Não vão: ${r.no.map(p=>esc(p.n)).join(', ')}</p>`:''}</div>`);
  $('pf').hidden=!b||old;
  ht('pl',Object.values(MR).filter(q=>q.r[c.id]?.s!=='v').map(q=>`<option value="${esc(q.nick)}">`).join(''));
@@ -332,12 +358,17 @@ function rsh(){const c=L.find(x=>x.id===sid);if(!c){sid='';if($('sh').open)$('sh
  const g='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Hunt: '+c.hunt)+'&dates='+gz(c.s)+'/'+gz(c.e);
  ht('sh2',(h?`<div class="pn" style="padding:14px"><h3>${v?'O que usar de '+VOC[v]:'O que usar'}</h3>${v?fs.map(f=>`<p style="margin-top:8px">${f.n&&fs.length>1?`<b>${f.n}:</b> `:''}${els(f.k[v][0])}<br><span class="sm dim">${f.k[v][1]}</span></p>`).join(''):''}<p style="margin-top:10px"><b>Se proteja de:</b> ${els(Object.keys(dfs(h,fs[0],v)[0].v).slice(0,4))}</p><p class="sm" style="margin-top:4px">${prot(h,fs[0],v)}</p><p style="margin-top:8px"><a class="lkk" href="#classes">Ver os números de cada mob</a></p></div>`:'')+
  `<div class="r"><button data-d="${esc(c.id)}">Copiar para o Discord</button><a class="btn" href="${g}" target="_blank" rel="noopener">Pôr na agenda</a>${b?`<button data-e="${esc(c.id)}">Editar hunt</button><button data-x="${esc(c.id)}">Apagar</button>`:''}</div>`)}
+const xpB=(c,r,b)=>{const x=xpF(c,r),d=Object.values(MR).find(m=>m.own),ct=x&&!x.livre&&d&&d.lvl&&d.r[c.id]?.s!=='n'&&!r.sl.some(q=>q.p?.id===d.id);if(r.n<2)return '';
+ return `<div class="xb"><p>${c.xp===false?'Trava de XP desligada: entra qualquer level.':x.ruim?`<span class="hot">${esc(x.ruim)}.</span>`:x.livre?'Divide XP: o primeiro a entrar define a faixa de level.':`Divide XP: level <b>${x.a} a ${x.b}</b>.`}${ct?`<br><span class="sm dim">Conta o level do líder (${d.lvl}). ${d.id===myId()?'Se você não vai, marque Não vou.':''}</span>`:''}</p>${b?`<button data-xl="1">${c.xp===false?'Ligar':'Desligar'} trava</button>`:''}</div>`};
 const gz=t=>new Date(t).toISOString().replace(/[-:]|\.\d+/g,'');
 $('pvo').innerHTML=VK.map(v=>`<option value="${v}">${VOC[v]}</option>`).join('');
-$('pn').oninput=()=>{const n=nk($('pn').value).toLowerCase(),m=Object.values(MR).find(x=>x.nick.toLowerCase()===n);if(m)$('pvo').value=m.voc};
-$('pf').onsubmit=async e=>{e.preventDefault();const c=L.find(x=>x.id===sid),n=nk($('pn').value),v=$('pvo').value;if(!c||!n)return;
- const m=Object.values(MR).find(x=>x.nick.toLowerCase()===n.toLowerCase()||x.ch.some(k=>k.n.toLowerCase()===n.toLowerCase())),a={s:'v',t:Date.now(),n:m&&m.nick.toLowerCase()===n.toLowerCase()?m.nick:n,v,l:m&&m.voc===v?m.lvl:0};
- if(m?await save('members/'+m.id,'update',{r:{[c.id]:a}}):await save('members/m_'+rnd(),'set',{nick:n,voc:v,lvl:0,manual:true,at:Date.now(),ch:[],r:{[c.id]:a}})){$('pn').value='';toast(`${n} está na lista: ${c.hunt}`)}};
+$('pn').oninput=()=>{const n=nk($('pn').value).toLowerCase(),m=Object.values(MR).find(x=>x.nick.toLowerCase()===n);if(m){$('pvo').value=m.voc;$('plv').value=m.lvl||''}};
+$('pn').onchange=()=>{const n=nk($('pn').value);if(!Object.values(MR).some(x=>x.lvl&&x.nick.toLowerCase()===n.toLowerCase()))puxa(n,x=>{if(!x?.nick||nk($('pn').value)!==n)return;$('pn').value=x.nick;$('plv').value=x.lvl||'';if(x.voc)$('pvo').value=x.voc})};
+$('pf').onsubmit=async e=>{e.preventDefault();const c=L.find(x=>x.id===sid),n=nk($('pn').value),v=$('pvo').value,lv=Math.min(9999,Math.max(0,Math.floor(+$('plv').value)||0));if(!c||!n)return;
+ const m=Object.values(MR).find(x=>x.nick.toLowerCase()===n.toLowerCase()||x.ch.some(k=>k.n.toLowerCase()===n.toLowerCase())),a={s:'v',t:Date.now(),n:m&&m.nick.toLowerCase()===n.toLowerCase()?m.nick:n,v,l:lv||(m&&m.voc===v?m.lvl:0)},fx=xpF(c,roster(c),m?.id);
+ if(!a.l){$('plv').focus();return toast('Digite o level. É ele que mostra se a PT divide XP.')}
+ if(!cabe(fx,a.l))return toast(`Level ${a.l} não divide XP em ${c.hunt} (${fx.a} a ${fx.b}). Para colocar assim mesmo, desligue a trava desta hunt.`);
+ if(m?await save('members/'+m.id,'update',{r:{[c.id]:a},...(m.man&&m.nick===a.n?{lvl:a.l}:{})}):await save('members/m_'+rnd(),'set',{nick:n,voc:v,lvl:a.l,manual:true,at:Date.now(),ch:[],r:{[c.id]:a}})){$('pn').value=$('plv').value='';toast(`${n} está na lista: ${c.hunt}`)}};
 $('shx').onclick=()=>$('sh').close();$('sh').addEventListener('close',()=>{sid=''});
 for(const i of['sh','lg'])$(i).addEventListener('click',e=>{if(e.target===$(i))$(i).close()});
 
@@ -358,13 +389,13 @@ function open_(c){edit=c?c.id:null;$('ft').textContent=c?'Editar hunt':'Nova hun
  const n=Date.now(),b=lastSS(c?c.s:n),a=c?ssH(c.s):Math.min(20,Math.floor((n-b)/H)+1),ss=!c||(c.s-b)%(H/2)===0&&c.e-b<=D;
  const v={hunt:c?.hunt||'',code:c?.code||'',mode:ss&&!(c&&c.m==='cl')?'ss':'cl',sa:a,sb:c?Math.min(24,a+(c.e-c.s)/H):a+4,ca:c?hm(c.s):'20:00',cb:c?hm(c.e):'23:00',st:c?.st||'ok',note:c?.note||''};
  v.day=v.mode==='ss'?iso(b):iso(c.s);FI.forEach(i=>$(i).value=v[i]);
- $('fv').style.display=c||!me()?'none':'flex';$('fgo').checked=true;vagas();form();$('dg').showModal();$('dg').scrollTop=0}
+ $('fv').style.display=c||!me()?'none':'flex';$('fgo').checked=true;$('fxp').checked=c?c.xp!==false:true;vagas();form();$('dg').showModal();$('dg').scrollTop=0}
 $('mode').onchange=()=>{const d=$('day').value;if($('mode').value==='cl'&&d&&$('sa').value!==''){const b=ssDay(d);$('ca').value=hm(b+$('sa').value*H);$('cb').value=hm(b+$('sb').value*H);$('day').value=iso(b+$('sa').value*H)}
  else if(d&&$('ca').value){const s=new Date(d+'T'+$('ca').value).getTime(),b=lastSS(s);let e=new Date(d+'T'+$('cb').value).getTime();if(e<=s)e+=D;$('sa').value=ssH(s);$('sb').value=Math.min(24,ssH(s)+(e-s)/H);$('day').value=iso(b)}form()};
 $('fm').oninput=form;
 $('fm').onsubmit=async e=>{e.preventDefault();const r=calc();if(!r)return form();
  if(!tot()){$('pvw').textContent='Deixe pelo menos uma vaga na PT.';return}
- const nw=!edit,c={id:edit||'c'+rnd(),hunt:$('hunt').value.replace(/\s+/g,' ').trim(),code:$('code').value.trim().toUpperCase(),st:$('st').value,note:$('note').value.trim(),m:$('mode').value,pt:{...DP,...sg},fe:!!L.find(x=>x.id===edit)?.fe,...r};
+ const nw=!edit,c={id:edit||'c'+rnd(),hunt:$('hunt').value.replace(/\s+/g,' ').trim(),code:$('code').value.trim().toUpperCase(),st:$('st').value,note:$('note').value.trim(),m:$('mode').value,pt:{...DP,...sg},fe:!!L.find(x=>x.id===edit)?.fe,xp:$('fxp').checked,...r};
  if(!c.hunt)return;
  if(!await save('claims/'+c.id,'set',raw(c))){$('pvw').textContent=$('tt').textContent;return}
  const go=nw&&me()&&$('fgo').checked;$('dg').close();
@@ -379,6 +410,11 @@ async function send(fs,one){let ok=0;const no=[];if(!as||!db)return;toast('Envia
   try{const old=IM[key(n)],u=await as.upload(f);await wr('mobs/'+key(n),'set',{img:u.id});ok++;if(old)as.delete(old).catch(()=>{})}
   catch(e){no.push(f.name+(e?.code==='unsupported_type'?' (use PNG, GIF, JPG ou WebP)':''))}}
  toast((ok?pl(ok,'foto salva','fotos salvas')+'. ':'')+(no.length?'Não entrou: '+no.join(', '):''))}
+// cargo de um membro
+document.addEventListener('change',async e=>{const m=MR[e.target.dataset?.cg];if(!m)return;const v=e.target.value,o=m.cg,g=x=>save('members/'+m.id,'update',{cg:x||null,lead:null});
+ if(v!==o&&await g(v))toast(`${m.nick} agora é ${CG[v]}.`,()=>g(o));else membros()});
+// level de quem o líder colocou à mão
+document.addEventListener('submit',async e=>{const m=MR[e.target.dataset?.fl];if(!m)return;e.preventDefault();const l=Math.min(9999,Math.max(0,Math.floor(+e.target.querySelector('input').value)||0));if(l&&await save('members/'+m.id,'update',{lvl:l}))toast(`${m.nick} agora está com level ${l}.`)});
 // trocar a classe de uma vaga vazia, na ficha
 document.addEventListener('change',e=>{const t=e.target,o=t.dataset?.vg,c=o&&L.find(x=>x.id===sid);if(!c||o===t.value)return;const v=t.value;setPt(c,{...c.pt,[o]:c.pt[o]-1,[v]:c.pt[v]+1});$('sh1').querySelector(`[data-vg=${v}]`)?.focus()});
 document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file'||!t.files.length)return;const f=[...t.files];t.value='';send(f,t.dataset.p)});
@@ -404,6 +440,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.q==='disc'){const a=next();if(!a.length)return toast('Nenhuma hunt marcada.');
   const ln=a=>a.map(c=>{const r=roster(c),s=Math.floor(c.s/1e3);return `<t:${s}:f> **${c.hunt}**${c.code?' ('+c.code+')':''}, PT ${r.k}/${r.n}${!shut(c,r)&&r.miss.length?', falta '+names(r.miss):''}`}).join('\n'),A=a.filter(c=>!shut(c)),B=a.filter(c=>shut(c));
   try{await navigator.clipboard.writeText([A.length?'**Hunts da SND com vaga**\n'+ln(A):'',B.length?'**Hunts fechadas**\n'+ln(B):''].filter(Boolean).join('\n\n'));toast('Copiado. Cole no Discord.')}catch{toast('O navegador não deixou copiar.')}}
+ else if(d.xl){if(c){const o=c.xp;tch(c.id);if(await save('claims/'+c.id,'update',{xp:o===false?null:false}))toast(o===false?`Trava de XP ligada: ${c.hunt}. Só entra quem divide XP com a PT.`:`Trava de XP desligada: ${c.hunt}. Entra qualquer level.`)}}
+ else if(d.q==='lvl'){b.disabled=true;toast('Buscando os levels no Tibia…');let x;if(await vai(async()=>{x=await F.niveis()}))toast(`Levels conferidos: ${x.ok} de ${x.n}.`+(x.nao.length?` Não achei no Tibia: ${x.nao.join(', ')}.`:''));b.disabled=false}
  else if(d.np)c&&pes(c,+d.np);
  else if(d.lk)c&&lk_(c);
  else if(d.go){const a=next(),k=a[a.indexOf(cur())+ +d.go];if(k)pick(k.id)}
@@ -418,7 +456,6 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.lc){const m=me(),x=m?m.ch[+d.lc.slice(1)]:MR[d.lc];if(x){lfill(m?x:{n:x.nick,v:x.voc,l:x.lvl});if(!m)adopt=x.id}}
  else if(d.me)login();
  else if(d.mi){const m=me(),t=Date.now(),a=livres();a.forEach(x=>tch(x.id));if(await save('members/'+m.id,'update',{r:Object.fromEntries(a.map((x,i)=>[x.id,{s:'v',t:t+i,n:m.nick,v:m.voc,l:m.lvl}]))}))toast('Presença confirmada em '+pl(a.length,'hunt','hunts')+'.',()=>save('members/'+m.id,'update',{r:Object.fromEntries(a.map(x=>[x.id,null]))}))}
- else if(d.ld){const m=MR[d.ld];if(m&&await save('members/'+m.id,'update',{lead:!m.lead}))toast(m.lead?m.nick+' não é mais vice.':m.nick+' virou vice e pode marcar hunts.')}
  else if(d.mx){const m=MR[d.mx];if(m&&await save('members/'+m.id,'delete'))toast(m.nick+' saiu da lista.',()=>save('members/'+m.id,'set',{...m.raw}))}
  else if(d.z){const k=key(d.z),o=IM[k];if(await save('mobs/'+k,'delete'))as?.delete(o).catch(()=>{})}
  else if('c'in d){P.cls=d.c;keep();cls()}
@@ -427,7 +464,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if('aw'in d){P.aw=d.aw;keep();avisos()}
  else if(d.l){const m=+d.l;P.leads=P.leads.includes(m)?P.leads.filter(x=>x!==m):[...P.leads,m];keep();avisos()}
  else if(d.d&&c){const r=roster(c),s=Math.floor(c.s/1e3),z=Math.floor(c.e/1e3),g=r.sl.filter(x=>x.p);
-  try{await navigator.clipboard.writeText(`**${c.hunt}**${c.code?' ('+c.code+')':''}\n<t:${s}:F> até <t:${z}:t> (<t:${s}:R>)\nPT ${r.k}/${r.n}${g.length?': '+g.map(x=>`${VOC[x.p.v]} ${x.p.n}`).join(', '):''}${r.full?'\nPT completa, hunt fechada.':c.fe?'\nHunt fechada.':r.miss.length?'\nFalta '+names(r.miss)+'. Quem vem?':''}`);toast('Copiado. Cole no Discord.')}catch{toast('O navegador não deixou copiar.')}}});
+  try{await navigator.clipboard.writeText(`**${c.hunt}**${c.code?' ('+c.code+')':''}\n<t:${s}:F> até <t:${z}:t> (<t:${s}:R>)\nPT ${r.k}/${r.n}${g.length?': '+g.map(x=>`${VOC[x.p.v]} ${x.p.n}${x.p.l?' ('+x.p.l+')':''}`).join(', '):''}${r.full?'\nPT completa, hunt fechada.':c.fe?'\nHunt fechada.':r.miss.length?'\nFalta '+names(r.miss)+'. Quem vem?':''}${(x=>x&&!x.livre&&!r.full&&!c.fe?`\nDivide XP: level ${x.a} a ${x.b}`:'')(xpF(c,r))}`);toast('Copiado. Cole no Discord.')}catch{toast('O navegador não deixou copiar.')}}});
 
 // ---------- abas
 const TB=['hunts','semana','classes','membros','avisos'];
@@ -455,9 +492,9 @@ all();clock();mi_=new Date().getMinutes();setInterval(tick,1000);
 
 // guarda o que estava aberto quando o site é atualizado
 const hot=window.claude?.hot,LF=['lnick','llvl'];
-hot?.snapshot?.(()=>({who,sel,wk,FLR,sid,edit,sg,dg:$('dg').open,lg:$('lg').open,pend,adopt,f:FI.map(i=>$(i).value),l:LF.map(i=>$(i).value),v:voc(),q:$('q').value,fgo:$('fgo').checked}));
+hot?.snapshot?.(()=>({fxp:$('fxp').checked,who,sel,wk,FLR,sid,edit,sg,dg:$('dg').open,lg:$('lg').open,pend,adopt,f:FI.map(i=>$(i).value),l:LF.map(i=>$(i).value),v:voc(),q:$('q').value,fgo:$('fgo').checked}));
 const back=d=>{if(!d||!d.f)return;who=d.who||'';sel=d.sel||'';wk=d.wk||0;FLR=d.FLR||{};want=d.sid||null;$('q').value=d.q||'';all();
- if(d.dg){open_();edit=d.edit;sg=d.sg||sg;$('ft').textContent=edit?'Editar hunt':'Nova hunt';FI.forEach((i,n)=>$(i).value=d.f[n]);$('fgo').checked=d.fgo;if(edit)$('fv').style.display='none';vagas();form()}
+ if(d.dg){open_();edit=d.edit;sg=d.sg||sg;$('ft').textContent=edit?'Editar hunt':'Nova hunt';FI.forEach((i,n)=>$(i).value=d.f[n]);$('fgo').checked=d.fgo;$('fxp').checked=d.fxp!==false;if(edit)$('fv').style.display='none';vagas();form()}
  if(d.lg){auto=true;login(d.pend);adopt=d.adopt||'';lfill({n:d.l[0],l:d.l[1],v:d.v})}};
 hot?.ready?hot.ready(back):back(hot?.data);
 }

@@ -26,6 +26,7 @@ const ID = /^[\w-]{1,64}$/;
 function hunt(d) {
   const c = { hunt: txt(d.hunt, 60), code: txt(d.code, 8).toUpperCase(), s: +d.s, e: +d.e, st: d.st === 'time' ? 'time' : 'ok', note: txt(d.note, 120), m: d.m === 'ss' ? 'ss' : 'cl', pt: Object.fromEntries(VG.map(v => [v, int(obj(d.pt)[v], 0, MAX)])) };
   if (d.fe === true) c.fe = true;
+  if (d.xp === false) c.xp = false;
   const n = VG.reduce((a, v) => a + c.pt[v], 0);
   if (!c.hunt || !(c.s > 0) || !(c.e > c.s) || c.e - c.s > 7 * 864e5 || n < 1 || n > MAX) throw new Erro(400, 'dados', 'Confira os dados da hunt.');
   return c;
@@ -67,19 +68,23 @@ async function quem(req, env) {
   const q = await env.DB.prepare("SELECT (SELECT v FROM meta WHERE k='v') v,(SELECT v FROM meta WHERE k='convite') c,(SELECT v FROM meta WHERE k='lider') l,(SELECT id FROM sessoes WHERE h=?) s").bind(/^[0-9a-f]{64}$/.test(tk) ? await sha(tk) : '').first();
   return { v: +q.v, id: q.s || null, conv: q.c || '', vazio: !q.l, ok: !!q.s || (!!q.c && cv === q.c), errou: !!cv && !!q.c && cv !== q.c && !q.s };
 }
+// cargos: ADM cuida das hunts; vice também cuida dos membros; líder faz tudo e dá os cargos
+const cargo = d => d?.own === true ? 'lider' : d?.cg === 'adm' ? 'adm' : d?.cg === 'vice' || d?.lead === true ? 'vice' : '';
 async function eu(env, w) {
   const m = w.id && await le(env, 'members/' + w.id);
   if (!m) throw new Erro(401, 'sessao', 'Entre com seu nick e PIN.');
-  return { id: w.id, m, lider: m.d.own === true, chefe: m.d.own === true || m.d.lead === true };
+  const c = cargo(m.d);
+  return { id: w.id, m, lider: c === 'lider', alto: c === 'lider' || c === 'vice', chefe: c !== '' };
 }
-const soChefe = x => { if (!x.chefe) throw new Erro(403, 'negado', 'Só o líder ou um vice pode fazer isso.'); };
+const soChefe = x => { if (!x.chefe) throw new Erro(403, 'negado', 'Só o líder, um vice ou um ADM pode fazer isso.'); };
+const soAlto = (x, alvo) => { if (!x.alto || (alvo && !x.lider && cargo(alvo) === 'vice') || cargo(alvo) === 'lider') throw new Erro(403, 'negado', cargo(alvo) === 'lider' ? 'O líder não pode ser mexido.' : x.alto ? 'Só o líder mexe em um vice.' : 'Só o líder ou um vice pode fazer isso.'); };
 
 async function tudo(env, id) {
   const [a, b, c] = await env.DB.batch([env.DB.prepare("SELECT v FROM meta WHERE k='v'"), env.DB.prepare('SELECT p,d FROM docs'), env.DB.prepare("SELECT v FROM meta WHERE k='convite'")]);
   const o = { v: +a.results[0].v, eu: null, docs: { claims: {}, members: {}, mobs: {} } };
   for (const r of b.results) { const [t, k] = r.p.split('/'); if (o.docs[t]) o.docs[t][k] = JSON.parse(r.d); }
   const m = id && o.docs.members[id];
-  if (m) { o.eu = id; if (m.own || m.lead) o.convite = c.results[0]?.v || ''; }
+  if (m) { o.eu = id; if (cargo(m)) o.convite = c.results[0]?.v || ''; }
   return o;
 }
 
@@ -98,12 +103,13 @@ async function entrar(req, env, w) {
     // quem o líder colocou à mão assume o próprio nome, com a presença já marcada
     const x = (await todos(env, 'members')).find(m => igual(m.nick, nick)), zerado = a && !a.fora && !a.pin;
     if (x && !x.manual && !(zerado && x.id === a.id)) throw new Erro(409, 'nick', 'Esse nick já tem cadastro. Peça ao líder para zerar o seu PIN.');
+    if (!lvl && !x?.lvl) throw new Erro(400, 'level', 'Digite o level. É ele que mostra quem divide XP.');
     id = x ? x.id : 'u_' + rnd(8);
     novo = (await env.DB.prepare("INSERT OR IGNORE INTO meta(k,v) VALUES('lider',?)").bind(id).run()).meta.changes === 1;
     if (novo) q.push(["INSERT OR IGNORE INTO meta(k,v) VALUES('convite',?)", convite()]);
     const r = {};
     for (const [k, o] of Object.entries(obj(x?.r))) if (o) r[k] = { ...o, n: nick, v: o.v === x.voc ? voc : o.v, l: lvl || o.l };
-    const d = { nick, voc, lvl: lvl || x?.lvl || 0, ch: [{ n: nick, v: voc, l: lvl || x?.lvl || 0 }, ...pers(x?.ch).filter(c => !igual(c.n, nick))].slice(0, 6), r, at: x?.at || agora, ...(novo || x?.own ? { own: true } : {}), ...(x?.lead ? { lead: true } : {}) };
+    const d = { nick, voc, lvl: lvl || x?.lvl || 0, ch: [{ n: nick, v: voc, l: lvl || x?.lvl || 0 }, ...pers(x?.ch).filter(c => !igual(c.n, nick))].slice(0, 6), r, at: x?.at || agora, ...(novo || x?.own ? { own: true } : {}), ...(cargo(x) && !x.own ? { cg: cargo(x) } : {}) };
     const sal = rnd(16);
     q.push(['DELETE FROM contas WHERE nick=? AND id<>?', nick, id], ['INSERT INTO contas(id,nick,sal,pin,fora) VALUES(?1,?2,?3,?4,0) ON CONFLICT(id) DO UPDATE SET nick=?2,sal=?3,pin=?4,fora=0', id, nick, sal, await trava(pin, sal)],
       ['INSERT INTO docs(p,d) VALUES(?1,?2) ON CONFLICT(p) DO UPDATE SET d=?2,u=u+1', 'members/' + id, JSON.stringify(d)]);
@@ -121,12 +127,25 @@ async function entrar(req, env, w) {
 }
 
 // ---------- gravação das hunts, dos membros e das fotos
-// a hunt está fechada? pelo líder, ou porque a PT completou (mesma conta que o site faz)
-function fechada(c, ms, k) {
-  if (c.fe === true) return true;
-  const n = { ...c.pt }; let livre = n.LV || 0, vagas = VOC.reduce((a, v) => a + (n[v] || 0), livre);
-  for (const m of ms) { const r = obj(m.r)[k]; if (r?.s !== 'v') continue; if (n[r.v] > 0) { n[r.v]--; vagas--; } else if (livre > 0) { livre--; vagas--; } }
-  return vagas <= 0;
+// level de agora: o do cadastro vale mais que o do dia em que a pessoa confirmou
+const nivel = (m, r) => (igual(r.n, m.nick) ? m.lvl : pers(m.ch).find(c => igual(c.n, r.n))?.l) || r.l || 0;
+// quem tem vaga na PT, por ordem de confirmação (mesma conta que o site faz)
+function sentados(c, ms, k) {
+  const q = { ...c.pt }, s = [];
+  let lv = q.LV || 0;
+  for (const x of ms.filter(m => obj(m.r)[k]?.s === 'v').map(m => ({ id: m.id, t: m.r[k].t, v: m.r[k].v, l: nivel(m, m.r[k]) })).sort((a, b) => a.t - b.t)) {
+    if (q[x.v] > 0) { q[x.v]--; s.push(x); } else if (lv > 0) { lv--; s.push(x); }
+  }
+  return s;
+}
+const vagas = c => VG.reduce((a, v) => a + (c.pt[v] || 0), 0);
+// dividir XP: o menor level não pode ter menos de 2/3 do maior; conta quem tem vaga e o líder, se ele não marcou "Não vou"
+function faixa(c, ms, k, ex) {
+  if (c.xp === false || vagas(c) < 2) return null;
+  const s = sentados(c, ms, k), l = s.filter(x => x.id !== ex).map(x => x.l), d = ms.find(m => m.own), o = d && obj(d.r)[k];
+  if (d && d.id !== ex && o?.s !== 'n' && !s.some(x => x.id === d.id)) l.push(o ? nivel(d, o) : d.lvl);
+  const n = l.filter(x => x > 0);
+  return n.length ? [Math.ceil(Math.max(...n) * 2 / 3), Math.floor(Math.min(...n) * 3 / 2)] : null;
 }
 async function grava(req, env, w) {
   const x = await eu(env, w), b = await corpo(req, 65536), [tipo, id] = String(b.p).split('/'), op = b.op, d = obj(b.d), p = tipo + '/' + id;
@@ -135,7 +154,9 @@ async function grava(req, env, w) {
   if (!meu) soChefe(x);
   if (op === 'delete') {
     if (tipo === 'members') {
-      if (meu || (await le(env, p))?.d.own) throw new Erro(403, 'negado', 'O líder não pode ser removido.');
+      const a = (await le(env, p))?.d;
+      if (meu) throw new Erro(403, 'negado', 'Peça a outra pessoa para remover o seu cadastro.');
+      if (!a?.manual || cargo(a)) soAlto(x, a);
       await lote(env, ['DELETE FROM docs WHERE p=?', p], ['DELETE FROM sessoes WHERE id=?', id], ['UPDATE contas SET fora=1 WHERE id=?', id]);
     } else await lote(env, ['DELETE FROM docs WHERE p=?', p]);
     return tudo(env, x.id);
@@ -152,7 +173,7 @@ async function grava(req, env, w) {
       const nick = txt(d.nick, 30), c = await env.DB.prepare('SELECT id FROM contas WHERE id=?').bind(id).first();
       if (!nick || !VOC.includes(d.voc)) throw new Erro(400, 'dados', 'Confira o nick e a vocação.');
       if ((await todos(env, 'members')).some(m => igual(m.nick, nick))) throw new Erro(409, 'nick', 'Já tem alguém com esse nick na lista.');
-      n = { nick, voc: d.voc, lvl: int(d.lvl, 0, 9999), ch: pers(d.ch), at: int(d.at, 0, 9e15) || Date.now(), r: {}, ...(c ? {} : { manual: true }), ...(d.lead === true && x.lider ? { lead: true } : {}) };
+      n = { nick, voc: d.voc, lvl: int(d.lvl, 0, 9999), ch: pers(d.ch), at: int(d.at, 0, 9e15) || Date.now(), r: {}, ...(c ? {} : { manual: true }), ...(d.own !== true && cargo(d) && (x.lider || (x.alto && cargo(d) === 'adm')) ? { cg: cargo(d) } : {}) };
       for (const [k, v] of Object.entries(obj(d.r)).slice(0, 400)) { const r = resp(v); if (ID.test(k) && r) n.r[k] = r; }
       if (c) extra.push(['UPDATE contas SET fora=0 WHERE id=?', id]);
     } else {
@@ -166,19 +187,31 @@ async function grava(req, env, w) {
         }
         n.nick = nick;
         if (VOC.includes(d.voc)) n.voc = d.voc;
-        if ('lvl' in d) n.lvl = int(d.lvl, 0, 9999);
+        if (int(d.lvl, 0, 9999)) n.lvl = int(d.lvl, 1, 9999);
         if ('ch' in d) n.ch = pers(d.ch);
       }
-      if ('lead' in d && x.lider && !meu) { if (d.lead === true) n.lead = true; else delete n.lead; }
+      if ('lvl' in d && !meu && n.manual) { n.lvl = int(d.lvl, 0, 9999); n.ch = [{ n: n.nick, v: n.voc, l: n.lvl }]; }
+      if ('cg' in d && !meu) {
+        soAlto(x, o.d);
+        if (!['adm', 'vice', null, ''].includes(d.cg) || n.manual || (d.cg === 'vice' && !x.lider)) throw new Erro(403, 'negado', n.manual ? 'Só quem tem cadastro pode ter cargo.' : 'Só o líder escolhe os vices.');
+        delete n.lead; delete n.cg;
+        if (d.cg) n.cg = d.cg;
+      }
       let ms;
       for (const [k, v] of Object.entries(obj(d.r)).slice(0, 400)) {
         const r = resp(v);
         if (!ID.test(k)) continue;
         if (!r) { delete n.r[k]; continue; }
-        // página atrasada tentando entrar em hunt que acabou de fechar; voltar de um "desfazer" traz a hora antiga e passa
-        if (meu && !x.chefe && r.s === 'v' && obj(o.d.r)[k]?.s !== 'v' && r.t > Date.now() - 6e4) {
-          const c = await le(env, 'claims/' + k);
-          if (!c || fechada(c.d, ms ??= await todos(env, 'members'), k)) { if (Object.keys(d.r).length > 1) continue; throw new Erro(409, 'fechada', 'Esta hunt acabou de fechar. Veja as outras em Disponíveis.'); }
+        // o nome da presença tem de ser um personagem do cadastro, senão o level seria inventado
+        if (meu && ![n.nick, ...pers(n.ch).map(c => c.n)].some(z => igual(z, r.n))) r.n = n.nick;
+        // entrar na PT: hunt aberta e level que divide XP; voltar de um "desfazer" traz a hora antiga e passa
+        if (meu && r.s === 'v' && obj(o.d.r)[k]?.s !== 'v' && r.t > Date.now() - 6e4) {
+          const c = await le(env, 'claims/' + k), so = Object.keys(d.r).length < 2;
+          ms ??= await todos(env, 'members');
+          if (!c || (!x.chefe && (c.d.fe === true || sentados(c.d, ms, k).length >= vagas(c.d)))) { if (!so) continue; throw new Erro(409, 'fechada', 'Esta hunt acabou de fechar. Veja as outras em Disponíveis.'); }
+          const l = nivel(n, { ...r, l: 0 }), f = faixa(c.d, ms, k, id);
+          if (l < 1) { if (!so) continue; throw new Erro(409, 'level', 'Coloque o seu level antes de confirmar.'); }
+          if (f && (l < f[0] || l > f[1])) { if (!so) continue; throw new Erro(409, 'xp', `Level ${l} não divide XP nesta hunt. Precisa ser de ${f[0]} a ${f[1]}.`); }
         }
         n.r[k] = r;
       }
@@ -191,6 +224,38 @@ async function grava(req, env, w) {
     if (s.meta.changes === 1) { await lote(env, ...extra); return tudo(env, x.id); }
   }
   throw new Erro(409, 'ocupado', 'Muita gente mexendo ao mesmo tempo. Tente de novo.');
+}
+
+// ---------- level e vocação direto do Tibia (API pública TibiaData)
+const VT = { knight: 'EK', paladin: 'RP', sorcerer: 'MS', druid: 'ED', monk: 'EM' };
+async function busca(env, nick) {
+  const r = await fetch((env.TIBIA || 'https://api.tibiadata.com/v5/character/') + encodeURIComponent(nick), { headers: { 'user-agent': 'pt-snd (site de guild)' }, signal: AbortSignal.timeout(7000) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Erro(502, 'tibia', 'O Tibia não respondeu agora. Tente de novo daqui a pouco.');
+  const c = (await r.json())?.character?.character;
+  return c?.name && c.level > 0 ? { nick: txt(c.name, 30), voc: VT[String(c.vocation).toLowerCase().split(' ').pop()] || '', lvl: int(c.level, 1, 9999), mundo: txt(c.world, 20) } : null;
+}
+// confere o level de todo mundo (e dos outros personagens que vão em hunt futura), no máximo 24 nicks por vez
+async function niveis(env) {
+  const agora = Date.now(), fut = new Set((await todos(env, 'claims')).filter(c => c.e > agora).map(c => c.id)), q = [];
+  for (const m of await todos(env, 'members')) for (const n of new Set([m.nick, ...Object.entries(obj(m.r)).filter(([k, r]) => r && fut.has(k) && !igual(r.n, m.nick)).map(([, r]) => r.n)])) q.push({ id: m.id, n });
+  if (q.length > 24) q.sort(() => Math.random() - .5).length = 24;
+  const nao = [], novo = {};
+  let ok = 0;
+  for (let i = 0; i < q.length; i += 6) await Promise.all(q.slice(i, i + 6).map(async x => {
+    try { const c = await busca(env, x.n); if (c) { ok++; (novo[x.id] ??= []).push([x.n, c.lvl]); } else nao.push(x.n); } catch { }
+  }));
+  let mudou = false;
+  for (const id in novo) {
+    const o = await le(env, 'members/' + id);
+    if (!o) continue;
+    const d = { ...o.d, ch: pers(o.d.ch) };
+    for (const [n, l] of novo[id]) { if (igual(n, d.nick)) d.lvl = l; const c = d.ch.find(c => igual(c.n, n)); if (c) c.l = l; }
+    const t = JSON.stringify(d);
+    if (t !== JSON.stringify(o.d) && (await env.DB.prepare('UPDATE docs SET d=?,u=u+1 WHERE p=? AND u=?').bind(t, 'members/' + id, o.u).run()).meta.changes) mudou = true;
+  }
+  if (mudou) await lote(env);
+  return { n: q.length, ok, nao };
 }
 
 // ---------- fotos de mobs e outfits
@@ -229,6 +294,12 @@ async function api(req, env, url) {
     return json(await tudo(env, w.id));
   }
   if (r === 'foto') return foto(req, env, w, url);
+  if (r === 'nick' && req.method === 'GET') {
+    if (!w.vazio && !w.ok) throw new Erro(403, 'convite', 'Abra o site pelo link de convite da guild.');
+    await freia(env, 'nk:' + await rede(req), 80, 9e5);
+    const n = txt(url.searchParams.get('n'), 30);
+    return json((n.length > 1 && await busca(env, n)) || {});
+  }
   if (!post) throw new Erro(404, 'rota', 'Não achei.');
   if (r === 'entrar') return json(await entrar(req, env, w));
   if (r === 'doc') return json(await grava(req, env, w));
@@ -241,10 +312,12 @@ async function api(req, env, url) {
     return json({});
   }
   soChefe(x);
-  if (r === 'convite') { await lote(env, ["INSERT INTO meta(k,v) VALUES('convite',?1) ON CONFLICT(k) DO UPDATE SET v=?1", convite()]); return json(await tudo(env, x.id)); }
+  if (r === 'convite') { soAlto(x); await lote(env, ["INSERT INTO meta(k,v) VALUES('convite',?1) ON CONFLICT(k) DO UPDATE SET v=?1", convite()]); return json(await tudo(env, x.id)); }
+  if (r === 'niveis') { await freia(env, 'nv', 6, 6e5); const n = await niveis(env); return json({ ...n, ...await tudo(env, x.id) }); }
   if (r === 'zerar') {
     const m = ID.test(b.id || '') && await le(env, 'members/' + b.id);
-    if (!m || m.d.own || (m.d.lead && !x.lider)) throw new Erro(403, 'negado', 'Só o líder pode fazer isso.');
+    if (!m) throw new Erro(404, 'sumiu', 'Esse cadastro já foi apagado.');
+    soAlto(x, m.d);
     await lote(env, ['UPDATE contas SET pin=NULL WHERE id=?', b.id], ['DELETE FROM sessoes WHERE id=?', b.id]);
     return json(await tudo(env, x.id));
   }
@@ -278,6 +351,8 @@ const saida = {
       console.error(e?.stack || e);
       return /limit/i.test(e?.message || '') ? json({ erro: 'limite', msg: 'O limite grátis de hoje acabou. O site volta sozinho às 21h.' }, 503) : json({ erro: 'servidor', msg: 'Não deu para salvar agora. Tente de novo em alguns segundos.' }, 500);
     }
-  }
+  },
+  // de 3 em 3 horas os levels se atualizam sozinhos
+  async scheduled(ev, env) { await abre(env); await niveis(env); }
 };
 export { saida as default };

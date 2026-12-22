@@ -46,6 +46,8 @@ const F=window.SND={eu:null,vazio:false,convite:'',
  async entrar(b){const r=await api('entrar','POST',b);tk=r.chave;guarda(LC,tk);V=-1;recebe(r);if(r.convite)guarda(LI,cv=r.convite)},
  sair(){api('sair','POST',{}).catch(()=>{});esquece();setTimeout(olha,300)},
  pin:p=>api('pin','POST',{pin:p}),
+ nick:n=>api('nick?n='+encodeURIComponent(n)),
+ niveis:async()=>{const r=await api('niveis','POST',{});recebe(r);return r},
  zerar:async id=>recebe(await api('zerar','POST',{id})),
  novoConvite:async()=>{recebe(await api('convite','POST',{}));guarda(LI,cv=F.convite)},
  link:()=>location.origin+'/?c='+F.convite};
