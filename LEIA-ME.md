@@ -11,3 +11,8 @@ O primeiro a entrar no site novo vira o líder. Depois disso, só entra quem tem
 Hunts, nicks e PINs ficam só no banco do Cloudflare, nunca neste repositório.
 
 Tibia é marca da CipSoft GmbH. Este é um site de fã, sem ligação com a CipSoft.
+
+## Trocar a versão do site
+1. Suba as mudanças para o GitHub e copie o código do commit (40 letras e números).
+2. No banco, anote o código novo junto do atual na tabela `meta`, chave `versoes`, separados por vírgula. Sem isso, quem abre o site bem na hora da troca pode receber arquivos misturados.
+3. Só depois mude a variável `VERSAO` do Worker para o código novo.
