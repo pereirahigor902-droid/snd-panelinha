@@ -46,7 +46,7 @@ const nv=v=>Object.hasOwn(VOC,v)?v:'';
 const nk=s=>String(s??'').replace(/\s+/g,' ').trim().slice(0,30);
 const claim=(id,d)=>({code:'',note:'',st:'ok',...d,id,s:+d.s,e:+d.e,hunt:String(d.hunt||''),fe:d.fe===true,xp:d.xp!==false,pt:d.pt&&typeof d.pt==='object'?Object.fromEntries(VL.map(v=>[v,Math.min(MAX,Math.max(0,Math.floor(+d.pt[v])||0))])):{...DP}});
 function member(id,d){const r={};for(const[k,x]of Object.entries(d.r||{}))if(x&&/^[vtn]$/.test(x.s))r[k]={s:x.s,t:+x.t||0,n:nk(x.n)||nk(d.nick)||'?',v:nv(x.v)||nv(d.voc)||'EK',l:+x.l||0};
- return{id,nick:nk(d.nick)||'?',voc:nv(d.voc)||'EK',lvl:+d.lvl||0,own:d.own===true,cg:d.own===true?'lider':d.cg==='adm'||d.cg==='vice'?d.cg:d.lead===true?'vice':'',man:d.manual===true,raw:d,r,ch:(Array.isArray(d.ch)?d.ch:[]).filter(c=>c&&nv(c.v)&&nk(c.n)).slice(0,6).map(c=>({n:nk(c.n),v:c.v,l:+c.l||0}))}}
+ return{id,nick:nk(d.nick)||'?',voc:nv(d.voc)||'EK',lvl:+d.lvl||0,own:d.own===true,cg:d.own===true?'lider':d.cg==='adm'||d.cg==='vice'?d.cg:d.lead===true?'vice':'',man:d.manual===true,raw:d,r,up:(Array.isArray(d.up)?d.up:[]).filter(e=>e&&nv(e.v)&&+e.a>+e.de&&+e.de>0&&+e.t>0).slice(0,6).map(e=>({n:nk(e.n)||nk(d.nick),v:e.v,de:+e.de,a:+e.a,t:+e.t})),ch:(Array.isArray(d.ch)?d.ch:[]).filter(c=>c&&nv(c.v)&&nk(c.n)).slice(0,6).map(c=>({n:nk(c.n),v:c.v,l:+c.l||0}))}}
 const raw=c=>({hunt:c.hunt,code:c.code,s:c.s,e:c.e,st:c.st,note:c.note,m:c.m||'cl',pt:c.pt,...(c.fe?{fe:true}:{}),...(c.xp===false?{xp:false}:{})});
 const byT=(a,b)=>a.t-b.t;
 // level de agora: o do cadastro vale mais que o do dia em que a pessoa confirmou
@@ -164,6 +164,29 @@ function agenda(){const n=Date.now(),m=me(),a=m?L.filter(c=>c.e>n&&/[vt]/.test(m
  const q=(i,t,at,k)=>`<${k||'button'} ${at}><svg aria-hidden="true"><use href="#i-${i}"/></svg>${t}</${k||'button'}>`,g=(i,t,h)=>q(i,t,`class="btn" href="#${h}"`,'a');
  ht('qa',(boss()?q('add','Nova hunt','class="p" data-q="nova"'):'')+q('eu',m?'Meu personagem':'Entrar com nick','data-q="eu"')+g('cls','O que usar na hunt','classes')+g('sem','Ver a semana','semana')+(F&&boss()?q('pt','Copiar link de convite','data-q="conv"'):g('pt',boss()?'Chamar gente':'Quem é da PT','membros'))+g('avi','Avisos com som','avisos')+q('cop','Copiar para o Discord','data-q="disc"'))}
 
+// ---------- quem subiu de level: uma mensagem para cada pessoa que abre o site e a lista na página inicial
+const ha=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<1?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.floor(m/60)} h`:m<2880?'ontem':`há ${Math.floor(m/1440)} dias`};
+// avanços seguidos da mesma pessoa viram um só; dia=1 junta só os do mesmo dia
+function ups(de,dia){const g=new Map();Object.values(MR).flatMap(m=>m.up.map(e=>({...e,id:m.id}))).filter(e=>e.t>de).sort((a,b)=>a.t-b.t).forEach(e=>{const k=[e.id,e.n.toLowerCase(),dia?iso(e.t):''].join('|'),o=g.get(k);o?Object.assign(o,{a:e.a,t:e.t,v:e.v}):g.set(k,{...e})});return [...g.values()].filter(e=>e.a>e.de).sort((a,b)=>b.t-a.t)}
+const upR=(e,x='')=>`<div class="evr" style="--c:var(--${e.v})"><span class="of">${vi(e.v)}</span><span><b>${esc(e.n)}</b><span class="sm dim">level ${e.de} → <b class="xp">${e.a}</b></span></span>${x}</div>`;
+function evol(){const a=ups(Date.now()-14*D,1).slice(0,5);$('evp').hidden=!a.length;ht('ev',a.map(e=>upR(e,`<span class="sm dim">${ha(e.t)}</span>`)).join(''))}
+let vu=0,upT=0;try{vu=+localStorage.getItem('claims-ups')||0}catch{}
+const upF=()=>{clearTimeout(upT);$('up').hidden=true;if(upN)ouviu()},upE=s=>{clearTimeout(upT);upT=setTimeout(upF,s*1e3)};
+// a mensagem só aparece com a página à vista e sem outra janela na frente; quem abre depois vê o que perdeu (na primeira vez, o último dia). O som toca mesmo com a página em outra aba
+function subiu(){if(!gotM||!$('up').hidden)return;const a=ups(vu||Date.now()-D);if(!a.length)return;
+ if(document.hidden){upN=a[0].t;return upToca()}
+ if(document.querySelector('dialog[open]'))return;
+ vu=Math.max(...Object.values(MR).flatMap(m=>m.up.map(e=>e.t)));try{localStorage.setItem('claims-ups',vu)}catch{}
+ upN=a[0].t;upM(a);upToca()}
+function upM(a,teste){const e=a[0],eu=e.id===myId(),um=a.length===1;$('up').style.setProperty('--c',`var(--${e.v})`);
+ $('upc').innerHTML=um?`<span class="of">${vi(e.v)}</span><div><p class="k">${teste?'Teste: é assim que aparece':eu?'Parabéns, você evoluiu!':'Subiu de level!'}</p><b>${esc(e.n)}</b><p>${eu&&!teste?'Você avançou':'avançou'} do level ${e.de} para o ${e.a}</p></div><strong aria-hidden="true">${e.a}</strong>`
+ :`<div><p class="k">${a.length} pessoas subiram de level!</p>${a.slice(0,5).map(x=>upR(x)).join('')}${a.length>5?`<p class="sm dim">e mais ${a.length-5}</p>`:''}</div>`;
+ $('up').hidden=false;upE(um?10:15);
+ const s=um&&$('upc').querySelector('strong');if(s&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const t0=performance.now(),f=t=>{const k=Math.min(1,(t-t0)/900);s.textContent=Math.round(e.de+(e.a-e.de)*k);if(k<1)requestAnimationFrame(f)};s.textContent=e.de;requestAnimationFrame(f)}}
+$('up').onpointerenter=()=>clearTimeout(upT);$('up').onpointerleave=()=>upE(4);$('upx').onclick=upF;
+// sem servidor (site dentro do Claude), o avanço é anotado quando a própria pessoa ou o líder muda o level
+const anota=(m,n,v,l)=>F||!m||!(m.lvl>0)||l<=m.lvl||n.toLowerCase()!==m.nick.toLowerCase()?{}:{up:[{n,v,de:m.lvl,a:l,t:Date.now()},...m.up].slice(0,6)};
+
 // ---------- semana
 function board(ds,F){const n=Date.now(),b0=ssDay(ds[0]);
  return `<div class="tb"><div class="tl h"><span>Hunt</span><div>${[0,4,8,12,16,20].map(i=>`<b>SS+${i}<small>${hm(b0+i*H)}</small></b>`).join('')}</div></div>`+ds.map(d=>{const b=ssDay(d),e=ssDay(addD(d,1)),on=n>=b&&n<e,a=F.filter(c=>c.s<e&&c.e>b);
@@ -201,16 +224,26 @@ function cls(){const v=cv();
 // ---------- membros
 function membros(){const n=Date.now(),b=boss(),my=myId(),al=alto(),a=Object.values(MR).sort((x,y)=>CO.indexOf(x.cg)-CO.indexOf(y.cg)||x.nick.localeCompare(y.nick));
  ht('ml',a.map(m=>{const k=L.filter(c=>c.e>n&&m.r[c.id]?.s==='v').length;
-  return `<article class="mm pn" style="--c:var(--${m.voc})"><span class="of">${vi(m.voc)}</span><div><b>${esc(m.nick)}</b>${m.cg?` <span class="tag">${CG[m.cg]}</span>`:''}${m.id===my?' <span class="tag ok">Você</span>':''}<p class="sm dim">${VOC[m.voc]}, ${m.lvl?'level '+m.lvl:'<span class="hot">falta o level</span>'}</p>${m.lvl?`<p class="sm dim">Divide XP com ${xpLo(m.lvl)} a ${xpHi(m.lvl)}</p>`:''}<p class="sm">${k?'Confirmou '+pl(k,'hunt','hunts'):'Nenhuma hunt confirmada'}</p>${m.man?`<p class="sm dim">Colocado pelo líder.${al?' Só recebe cargo depois que entrar no site.':''}</p>`:''}</div>
+  return `<article class="mm pn" style="--c:var(--${m.voc})"><span class="of">${vi(m.voc)}</span><div><b>${esc(m.nick)}</b>${m.cg?` <span class="tag">${CG[m.cg]}</span>`:''}${m.id===my?' <span class="tag ok">Você</span>':''}<p class="sm dim">${VOC[m.voc]}, ${m.lvl?'level '+m.lvl:'<span class="hot">falta o level</span>'}</p>${m.lvl?`<p class="sm dim">Divide XP com ${xpLo(m.lvl)} a ${xpHi(m.lvl)}</p>`:''}${(e=>e?`<p class="sm xu">Subiu do ${e.de} para o ${e.a}, ${ha(e.t)}</p>`:'')(ups(n-7*D).find(e=>e.id===m.id))}<p class="sm">${k?'Confirmou '+pl(k,'hunt','hunts'):'Nenhuma hunt confirmada'}</p>${m.man?`<p class="sm dim">Colocado pelo líder.${al?' Só recebe cargo depois que entrar no site.':''}</p>`:''}</div>
   ${b&&m.man?`<form class="r fl_" data-fl="${esc(m.id)}"><input type="number" min="1" max="9999" inputmode="numeric" value="${m.lvl||''}" placeholder="Level" aria-label="Level de ${esc(m.nick)}"><button>Salvar level</button></form>`:''}
   ${m.id===my?'<div class="r"><button data-me="1">Trocar nick, vocação ou level</button></div>':m.own?'':`${al&&!m.man&&(own||m.cg!=='vice')?`<label class="crg">Cargo<select data-cg="${esc(m.id)}">${(own?['','adm','vice']:['','adm']).map(k=>`<option value="${k}" ${k===m.cg?'selected':''}>${CG[k]}</option>`).join('')}</select></label>`:''}${al&&(own||m.cg!=='vice')||b&&m.man?`<div class="r">${F&&!m.man?`<button data-zp="${esc(m.id)}">Zerar PIN</button>`:''}<button data-mx="${esc(m.id)}">Remover</button></div>`:''}`}</article>`}).join('')||`<p class="dim">${gotM?'Ninguém entrou ainda.':esc(fail||'Carregando…')}</p>`);
- $('iv').hidden=!b;$('atl').hidden=!(F&&b&&a.length);$('cgx').hidden=!b;if($('ivt'))$('ivt').hidden=!al;if(F&&b)ht('ivl',`<span class="dim" style="overflow-wrap:anywhere">${esc(F.link())}</span>`)}
+ $('iv').hidden=!b;$('atl').hidden=!(F&&b&&a.length);$('lvi').hidden=!F;$('cgx').hidden=!b;if($('ivt'))$('ivt').hidden=!al;if(F&&b)ht('ivl',`<span class="dim" style="overflow-wrap:anywhere">${esc(F.link())}</span>`)}
 
 // ---------- avisos
 let ctx=null,sing=0,last=Date.now();
-const wake=()=>{try{ctx??=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume().then(sBtn,()=>{})}catch{}sBtn()};
-function sBtn(){$('snd').textContent=!P.snd?'Som desligado':ctx?.state==='running'?'Som ligado':'Toque para liberar o som';$('snd').setAttribute('aria-pressed',P.snd)}
+const wake=()=>{try{ctx??=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume().then(()=>{sBtn();upToca()},()=>{})}catch{}sBtn();upToca()};
+function sBtn(){$('snd').textContent=!P.snd?'Som desligado':ctx?.state==='running'?'Som ligado':'Toque para liberar o som';$('snd').setAttribute('aria-pressed',P.snd);const u=P.up!==false;$('ups').textContent=u?'Som de up ligado':'Som de up desligado';$('ups').setAttribute('aria-pressed',u);$('ups').disabled=!P.snd}
 function bell(){if(!P.snd||ctx?.state!=='running')return;[[659,0],[880,.18],[1319,.36]].forEach(([f,d])=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+d;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.7);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.75)})}
+// som de up, feito na hora e sem arquivo: notas subindo, um acorde aberto e um brilho no fim
+function fanfarra(c=ctx){const t0=c.currentTime+.03,m=c.createGain(),f=c.createBiquadFilter();m.gain.value=.75;f.type='lowpass';f.frequency.setValueAtTime(1700,t0);f.frequency.exponentialRampToValueAtTime(8000,t0+.5);f.connect(m).connect(c.destination);
+ const nota=(hz,t,d,v,tipo='triangle',des=0)=>{const o=c.createOscillator(),g=c.createGain();o.type=tipo;o.frequency.value=hz;o.detune.value=des;g.gain.setValueAtTime(.0001,t0+t);g.gain.exponentialRampToValueAtTime(v,t0+t+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+t+d);o.connect(g).connect(f);o.start(t0+t);o.stop(t0+t+d+.03)};
+ [392,523.25,659.25,783.99].forEach((h,i)=>{nota(h,i*.085,.24,.34);nota(h,i*.085,.17,.1,'sawtooth',6)});
+ [[523.25,.2],[783.99,.2],[1046.5,.27],[1318.5,.17]].forEach(([h,v],i)=>{nota(h,.35+i*.012,1.25,v);nota(h,.35,.75,v*.28,'sawtooth',i%2?7:-7)});nota(130.81,.35,.55,.34,'sine');
+ [2093,2637,3136,4186].forEach((h,i)=>nota(h,.52+i*.09,.4,.075,'sine'))}
+// toca uma vez para cada leva de avanços; se o navegador ainda não liberou o som, toca no primeiro toque enquanto a mensagem está na tela
+let upN=0,ouv=0;try{ouv=+localStorage.getItem('claims-upsom')||0}catch{}
+const ouviu=()=>{ouv=Math.max(ouv,upN);upN=0;try{localStorage.setItem('claims-upsom',ouv)}catch{}};
+function upToca(){if(!upN||!P.snd||P.up===false||sing||ctx?.state!=='running')return;const novo=upN>ouv;ouviu();if(novo)fanfarra()}
 const T0=document.title;
 function quiet(){clearInterval(sing);sing=0;document.title=T0}
 function alarm(k,h,t){quiet();$('ak').textContent=k;$('ah').textContent=h;$('at').textContent=t;if($('av').open)$('av').close();$('av').showModal();let i=0;bell();document.title='⚔ '+k+' '+h;
@@ -224,10 +257,10 @@ function avisos(){ht('ld','<span>Avisar antes:</span>'+[60,30,15,5].map(m=>`<but
  ht('aw','<span>Avisar de:</span>'+[['','Todas as hunts'],['*v','Só as que confirmei']].map(([k,t])=>`<button data-aw="${k}" aria-pressed="${k===(P.aw==='*v'?'*v':'')}">${t}</button>`).join(''));sBtn()}
 
 function head(){const m=me();ht('me',m?`<b style="color:var(--${m.voc});display:flex">${vi(m.voc)}</b><span>${esc(m.nick)}</span>`:'Entrar');$('me').className=m?'':'p';$('me').setAttribute('aria-label',m?`${m.nick}, ${VOC[m.voc]}. Trocar nick ou vocação`:'Entrar com nick e vocação');$('me2').hidden=!!m}
-function all(){lvr();head();rail();hero();list();agenda();week();cls();membros();avisos();if(sid)rsh();
+function all(){lvr();head();rail();hero();list();agenda();evol();week();cls();membros();avisos();if(sid)rsh();
  if(want&&L.some(c=>c.id===want)){const w=want;want=null;sheet(w)}}
 let mi_=-1;
-function tick(){const n=Date.now(),m=new Date(n).getMinutes();clock();check();
+function tick(){const n=Date.now(),m=new Date(n).getMinutes();clock();check();subiu();
  if(hc){const on=hc.s<=n;if(n>=hc.e||on!==hc.on)return all();ht('cd',blocks((on?hc.e:hc.s)-n))}
  if(m!==mi_){if(mi_>=0)all();mi_=m}}
 
@@ -314,7 +347,7 @@ $('lf').onsubmit=async e=>{e.preventDefault();const n=nk($('lnick').value),v=voc
  const ch=[{n,v,l},...(m?.ch||[]).filter(c=>c.n.toLowerCase()!==n.toLowerCase())].slice(0,6);
  if(one){const o=m.r[pend.i];ok=await save('members/'+m.id,'update',{ch,r:{[pend.i]:{s:o?.s||'v',t:o&&o.v===v?o.t:Date.now(),n,v,l}}})}
  else if(m){const r={},t=Date.now();for(const c of L){const o=m.r[c.id];if(o&&c.e>t&&o.n===m.nick)r[c.id]={...o,n,v,l,t:o.v===v?o.t:t}}
-  ok=await save('members/'+m.id,'update',{nick:n,voc:v,lvl:l,ch,r,...(own?{own:true}:{})})}
+  ok=await save('members/'+m.id,'update',{nick:n,voc:v,lvl:l,ch,r,...anota(m,n,v,l),...(own?{own:true}:{})})}
  else if(F){let w='';try{await F.entrar({nick:n,pin,voc:v,lvl:l,novo:!ent})}catch(e){w=e?.message||'Não deu certo agora. Tente de novo.'}
   if(w){$('lok').disabled=false;return say(w)}
   uid=F.eu;own=me()?.own===true;ok=true}
@@ -414,7 +447,7 @@ async function send(fs,one){let ok=0;const no=[];if(!as||!db)return;toast('Envia
 document.addEventListener('change',async e=>{const m=MR[e.target.dataset?.cg];if(!m)return;const v=e.target.value,o=m.cg,g=x=>save('members/'+m.id,'update',{cg:x||null,lead:null});
  if(v!==o&&await g(v))toast(`${m.nick} agora é ${CG[v]}.`,()=>g(o));else membros()});
 // level de quem o líder colocou à mão
-document.addEventListener('submit',async e=>{const m=MR[e.target.dataset?.fl];if(!m)return;e.preventDefault();const l=Math.min(9999,Math.max(0,Math.floor(+e.target.querySelector('input').value)||0));if(l&&await save('members/'+m.id,'update',{lvl:l}))toast(`${m.nick} agora está com level ${l}.`)});
+document.addEventListener('submit',async e=>{const m=MR[e.target.dataset?.fl];if(!m)return;e.preventDefault();const l=Math.min(9999,Math.max(0,Math.floor(+e.target.querySelector('input').value)||0));if(l&&await save('members/'+m.id,'update',{lvl:l,...anota(m,m.nick,m.voc,l)}))toast(`${m.nick} agora está com level ${l}.`)});
 // trocar a classe de uma vaga vazia, na ficha
 document.addEventListener('change',e=>{const t=e.target,o=t.dataset?.vg,c=o&&L.find(x=>x.id===sid);if(!c||o===t.value)return;const v=t.value;setPt(c,{...c.pt,[o]:c.pt[o]-1,[v]:c.pt[v]+1});$('sh1').querySelector(`[data-vg=${v}]`)?.focus()});
 document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file'||!t.files.length)return;const f=[...t.files];t.value='';send(f,t.dataset.p)});
@@ -423,6 +456,8 @@ document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file'||!t.f
 $('ax').onclick=()=>$('av').close();$('av').addEventListener('close',quiet);
 $('tu').onclick=()=>{const u=undo;hide();u?.()};
 $('tst').onclick=()=>{wake();setTimeout(()=>alarm('Faltam 30 minutos','Teste de aviso','É assim que a hunt vai te chamar.'),150)};
+$('ups').onclick=()=>{P.up=P.up===false;keep();wake()};
+$('upq').onclick=()=>{const m=me(),l=m?.lvl||100;wake();upF();upM([{id:'',n:m?.nick||'Seu personagem',v:m?.voc||'MS',de:l,a:l+1}],1);if(ctx)ctx.state==='running'?fanfarra():ctx.resume().then(()=>fanfarra(),()=>{})};
 $('snd').onclick=()=>{if(ctx?.state==='running'||!P.snd)P.snd=!P.snd;keep();wake()};
 $('q').oninput=list;
 $('pv').onclick=()=>{wk--;week()};$('nx').onclick=()=>{wk++;week()};$('td').onclick=()=>{wk=0;week()};

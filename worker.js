@@ -228,32 +228,69 @@ async function grava(req, env, w) {
 
 // ---------- level e vocação direto do Tibia (API pública TibiaData)
 const VT = { knight: 'EK', paladin: 'RP', sorcerer: 'MS', druid: 'ED', monk: 'EM' };
+const API = (env, rota, v) => fetch((env.TIBIA || 'https://api.tibiadata.com/v5/') + rota + encodeURIComponent(v), { headers: { 'user-agent': 'pt-snd (site de guild)' }, signal: AbortSignal.timeout(7000) });
 async function busca(env, nick) {
-  const r = await fetch((env.TIBIA || 'https://api.tibiadata.com/v5/character/') + encodeURIComponent(nick), { headers: { 'user-agent': 'pt-snd (site de guild)' }, signal: AbortSignal.timeout(7000) });
+  const r = await API(env, 'character/', nick);
   if (r.status === 404) return null;
   if (!r.ok) throw new Erro(502, 'tibia', 'O Tibia não respondeu agora. Tente de novo daqui a pouco.');
   const c = (await r.json())?.character?.character;
   return c?.name && c.level > 0 ? { nick: txt(c.name, 30), voc: VT[String(c.vocation).toLowerCase().split(' ').pop()] || '', lvl: int(c.level, 1, 9999), mundo: txt(c.world, 20) } : null;
 }
-// confere o level de todo mundo (e dos outros personagens que vão em hunt futura), no máximo 24 nicks por vez
-async function niveis(env) {
-  const agora = Date.now(), fut = new Set((await todos(env, 'claims')).filter(c => c.e > agora).map(c => c.id)), q = [];
-  for (const m of await todos(env, 'members')) for (const n of new Set([m.nick, ...Object.entries(obj(m.r)).filter(([k, r]) => r && fut.has(k) && !igual(r.n, m.nick)).map(([, r]) => r.n)])) q.push({ id: m.id, n });
-  if (q.length > 24) q.sort(() => Math.random() - .5).length = 24;
-  const nao = [], novo = {};
+// quem está online num mundo, com o level de agora; null quando o Tibia não respondeu
+async function online(env, w) {
+  try {
+    const r = await API(env, 'world/', w), l = r.ok && (await r.json())?.world?.online_players;
+    return Array.isArray(l) && l.length ? new Map(l.map(p => [String(p.name).toLowerCase(), int(p.level, 1, 9999)])) : null;
+  } catch { return null }
+}
+// Atualiza os levels. A página do personagem só muda quando a pessoa sai do jogo; a lista de quem está online mostra o level de agora.
+// Para cada nick o banco guarda [mundo, visto online, página lida, último level certo], e quem passou do último level certo ganha um aviso.
+async function niveis(env, todosOs) {
+  const agora = Date.now(), MIN = 6e4, fut = new Set((await todos(env, 'claims')).filter(c => c.e > agora).map(c => c.id)), q = [];
+  for (const m of await todos(env, 'members')) for (const n of new Set([m.nick, ...Object.entries(obj(m.r)).filter(([k, r]) => r && fut.has(k) && !igual(r.n, m.nick)).map(([, r]) => r.n)])) q.push({ id: m.id, n, k: n.toLowerCase(), l: igual(n, m.nick) ? m.lvl : pers(m.ch).find(c => igual(c.n, n))?.l });
+  let antes = {};
+  try { antes = obj(JSON.parse((await env.DB.prepare("SELECT v FROM meta WHERE k='tibia'").first())?.v || '{}')) } catch { }
+  const st = {}, on = {}, novo = {}, nao = [], pag = [];
   let ok = 0;
-  for (let i = 0; i < q.length; i += 6) await Promise.all(q.slice(i, i + 6).map(async x => {
-    try { const c = await busca(env, x.n); if (c) { ok++; (novo[x.id] ??= []).push([x.n, c.lvl]); } else nao.push(x.n); } catch { }
+  for (const x of q) st[x.k] = Array.isArray(antes[x.k]) ? [...antes[x.k]] : ['', 0, 0, 0];
+  await Promise.all([...new Set(q.map(x => st[x.k][0]).filter(Boolean))].slice(0, 5).map(async w => { on[w] = await online(env, w) }));
+  const vale = (x, l) => { ok++; (novo[x.id] ??= []).push([x.n, l, st[x.k][3]]) };
+  for (const x of q) {
+    const [w, visto, lida, certo] = st[x.k], l = on[w]?.get(x.k);
+    if (l) { st[x.k][1] = agora; vale(x, l); }
+    else if (todosOs || !w || on[w] && (agora - lida > 180 * MIN || certo > 0 && x.l > 0 && x.l !== certo || visto > lida - 15 * MIN && agora - lida > 4 * MIN)) pag.push(x);
+  }
+  if (pag.length > 20) pag.sort(() => Math.random() - .5).length = 20;
+  for (let i = 0; i < pag.length; i += 6) await Promise.all(pag.slice(i, i + 6).map(async x => {
+    try {
+      const c = await busca(env, x.n), s = st[x.k];
+      s[2] = agora;
+      if (!c) return nao.push(x.n);
+      s[0] = c.mundo;
+      // logo depois de sair do jogo a página ainda pode mostrar o level velho: por 30 min só vale se for maior
+      if (c.lvl >= s[3] || on[c.mundo] && agora - s[1] > 30 * MIN) vale(x, c.lvl); else ok++;
+    } catch { }
   }));
   let mudou = false;
   for (const id in novo) {
     const o = await le(env, 'members/' + id);
     if (!o) continue;
     const d = { ...o.d, ch: pers(o.d.ch) };
-    for (const [n, l] of novo[id]) { if (igual(n, d.nick)) d.lvl = l; const c = d.ch.find(c => igual(c.n, n)); if (c) c.l = l; }
+    let up = Array.isArray(d.up) ? d.up : [];
+    for (const [n, l, de] of novo[id]) {
+      const meu = igual(n, d.nick), c = d.ch.find(c => igual(c.n, n)), v = meu ? d.voc : c?.v;
+      if (meu) d.lvl = l;
+      if (c) c.l = l;
+      st[n.toLowerCase()][3] = l;
+      if (de > 0 && l > de && VOC.includes(v) && !up.some(e => igual(e.n, n) && e.a >= l && agora - e.t < 60 * MIN)) up = [{ n: meu ? d.nick : n, v, de, a: l, t: agora }, ...up];
+    }
+    up = up.filter(e => agora - e.t < 15 * 864e5).slice(0, 6);
+    if (up.length) d.up = up; else delete d.up;
     const t = JSON.stringify(d);
     if (t !== JSON.stringify(o.d) && (await env.DB.prepare('UPDATE docs SET d=?,u=u+1 WHERE p=? AND u=?').bind(t, 'members/' + id, o.u).run()).meta.changes) mudou = true;
   }
+  const t = JSON.stringify(st);
+  if (t !== JSON.stringify(antes)) await env.DB.prepare("INSERT INTO meta(k,v) VALUES('tibia',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(t).run();
   if (mudou) await lote(env);
   return { n: q.length, ok, nao };
 }
@@ -313,7 +350,7 @@ async function api(req, env, url) {
   }
   soChefe(x);
   if (r === 'convite') { soAlto(x); await lote(env, ["INSERT INTO meta(k,v) VALUES('convite',?1) ON CONFLICT(k) DO UPDATE SET v=?1", convite()]); return json(await tudo(env, x.id)); }
-  if (r === 'niveis') { await freia(env, 'nv', 6, 6e5); const n = await niveis(env); return json({ ...n, ...await tudo(env, x.id) }); }
+  if (r === 'niveis') { await freia(env, 'nv', 6, 6e5); const n = await niveis(env, true); return json({ ...n, ...await tudo(env, x.id) }); }
   if (r === 'zerar') {
     const m = ID.test(b.id || '') && await le(env, 'members/' + b.id);
     if (!m) throw new Erro(404, 'sumiu', 'Esse cadastro já foi apagado.');
@@ -371,7 +408,7 @@ const saida = {
       return /limit/i.test(e?.message || '') ? json({ erro: 'limite', msg: 'O limite grátis de hoje acabou. O site volta sozinho às 21h.' }, 503) : json({ erro: 'servidor', msg: 'Não deu para salvar agora. Tente de novo em alguns segundos.' }, 500);
     }
   },
-  // de 3 em 3 horas os levels se atualizam sozinhos
+  // de 5 em 5 minutos os levels se atualizam sozinhos
   async scheduled(ev, env) { await abre(env); await niveis(env); }
 };
 export { saida as default };

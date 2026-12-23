@@ -133,6 +133,16 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}form la
 .sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}.sg div{display:grid;grid-template-columns:auto minmax(0,1fr) 44px 22px 44px;gap:5px;align-items:center;padding:4px 4px 4px 9px;border-radius:9px;background:var(--p2);color:var(--c)}.sg button{padding:0}.sg output{text-align:center;font-weight:700;color:var(--ink)}.sg span{font-weight:600}.sg img.ic{width:26px;height:26px}#sgt{padding:0 0 8px;color:var(--ink);font-size:16px}#sgt span{font-weight:400}
 @media(max-width:430px){.sg{grid-template-columns:minmax(0,1fr)}}
 #av{border:2px solid var(--no);text-align:center;background:#0f2a42}#av h2{font-size:42px}
+/* quem subiu de level: mensagem no topo e lista na página inicial */
+#up{position:fixed;z-index:19;left:50%;top:84px;width:min(480px,calc(100vw - 24px));transform:translateX(-50%);padding:14px 46px 14px 14px;border-radius:14px;border:1px solid #62d2ff99;background:radial-gradient(120% 170% at 0 50%,#15527f 0,#0f2439 48%,#0a1626 100%);box-shadow:0 14px 44px #000c,0 0 36px #2aa9ff59;animation:upin .5s cubic-bezier(.2,1.35,.4,1)}
+@keyframes upin{from{opacity:0;transform:translate(-50%,-30px) scale(.93)}}
+#upc{display:flex;align-items:center;gap:14px}#up .k{font:700 15px/1.2 "Chakra Petch",sans-serif;color:var(--cy);margin-bottom:2px}#upc b{font:700 21px/1.15 "Chakra Petch",sans-serif;overflow-wrap:anywhere}#upc>div:last-child{flex:1}
+#upc>.of{flex:none;width:68px;height:68px;display:grid;place-items:center;border-radius:10px;background:#08111d;box-shadow:0 0 0 2px var(--c),0 0 20px var(--c);animation:upof 1.5s ease-out}#upc>.of .ic{width:58px;height:58px}@keyframes upof{0%,55%{box-shadow:0 0 0 2px var(--c),0 0 46px 9px var(--c)}}
+#upc strong{margin-left:auto;font:700 42px/1 "Chakra Petch",sans-serif;color:#fff;text-shadow:0 0 20px #3cb8ff,0 0 4px #3cb8ff;font-variant-numeric:tabular-nums}
+#upx{position:absolute;right:7px;top:7px;width:36px;height:36px;min-height:0;padding:0;border:0;background:none}#upx:hover{background:#ffffff1a}#upx svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.evr{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--ln)}.evr>.of{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:7px;background:#08111d;box-shadow:inset 0 0 0 1px var(--c)}.evr>span:nth-child(2){flex:1;display:grid;line-height:1.3}.evr b{overflow-wrap:anywhere}.evr>span:last-child:not(:nth-child(2)){flex:none}#upc .evr b{font-size:17px}#upc .evr .xp{font-size:15px}
+.xu{color:var(--ok)}
+@media(max-width:480px){#up{top:70px;padding:12px 40px 12px 12px}#upc{gap:11px}#upc>.of{width:56px;height:56px}#upc>.of .ic{width:48px;height:48px}#upc strong{font-size:32px}#upc b{font-size:18px}}
 #to{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;gap:12px;align-items:center;min-height:50px;max-width:calc(100vw - 24px);width:max-content;padding:8px 8px 8px 16px;border-radius:10px;background:#f1f6fb;color:#0a1420;font-weight:500;border:0;margin:0;inset-inline-end:auto;top:auto}#to button{background:#15253a}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -166,6 +176,7 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}form la
 </div><aside>
 <div class="pn"><h3>Ações rápidas</h3><div class="qa" id="qa"></div></div>
 <div class="pn"><h3>Suas hunts</h3><div id="ag" style="margin-top:8px"></div></div>
+<div class="pn" id="evp" hidden><h3>Quem subiu de level</h3><div id="ev" style="margin-top:8px"></div></div>
 <div class="pn"><h3>Hoje no Tibia</h3><dl class="kv" id="kv"></dl><div class="ss" id="ss"></div><details><summary>Tabela de SS completa</summary><div class="ss" id="sf"></div></details></div>
 </aside></div></div></section>
 
@@ -193,6 +204,7 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}form la
 
 <section id="v-membros" hidden><div class="w vw">
 <div class="r sp"><h2>Quem é da PT</h2><button id="me2" class="p">Entrar</button><button id="atl" data-q="lvl" hidden>Atualizar levels</button></div>
+<p class="sm dim" id="lvi" hidden>Os levels vêm do Tibia sozinhos: a cada 5 minutos para quem está online, e logo depois que a pessoa sai do jogo.</p>
 <div id="ml" class="mg"></div>
 <details id="cgx" hidden><summary>O que cada cargo pode fazer</summary><ul class="cgl"><li><b>Líder:</b> faz tudo e escolhe o cargo de cada um.</li><li><b>Vice-líder:</b> faz tudo, menos mexer no líder e nos outros vices.</li><li><b>ADM:</b> marca e fecha hunts, cuida das vagas, da trava de XP e de quem vai na PT.</li><li><b>Membro:</b> confirma presença com o próprio personagem.</li></ul></details>
 <div id="iv" class="pn" style="padding:18px;margin-top:26px" hidden><h3>Chamar gente para o site</h3><p style="margin:8px 0 12px;max-width:70ch">Mande o link no grupo da guild. Quem abre vê as hunts, escolhe nick, vocação e um PIN, e já pode confirmar presença.</p><p id="ivl" class="sm"></p><div class="r" style="margin-top:12px"><button class="p" data-q="conv">Copiar link de convite</button><button data-q="conv2" id="ivt">Trocar o link</button></div><p class="dim sm" style="margin-top:12px;max-width:70ch">Se o link vazar, toque em Trocar o link: o antigo para de valer para quem ainda não entrou. Para colocar alguém você mesmo, abra a hunt e use "Colocar alguém na PT".</p></div>
@@ -201,6 +213,7 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}form la
 <section id="v-avisos" hidden><div class="w vw">
 <h2>Avisos de hunt</h2>
 <div class="pn" style="padding:18px;margin-top:14px;display:grid;gap:16px"><div class="r"><button id="snd"></button><button id="tst" class="p">Testar aviso</button></div><div class="r" id="ld"></div><div class="r" id="aw"></div>
+<div class="r"><span>Quando alguém sobe de level:</span><button id="ups"></button><button id="upq" class="p">Ver e ouvir</button></div>
 <p class="dim" style="max-width:70ch">O aviso toca com esta página aberta, mesmo em outra aba. Com a página fechada ele não toca: abra a hunt e use "Pôr na agenda" para o celular te lembrar.</p></div>
 </div></section>
 </main>
@@ -231,6 +244,7 @@ form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}form la
 <div class="f r"><button class="p" type="submit">Salvar hunt</button><button type="button" id="cx">Cancelar</button></div></form></div></dialog>
 
 <dialog id="av" role="alertdialog" aria-labelledby="ah"><div class="db"><div id="ak"></div><h2 id="ah"></h2><div id="at"></div><button class="p" id="ax">Entendi, parar o som</button></div></dialog>
+<div id="up" role="status" hidden><div id="upc"></div><button id="upx" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="to" popover="manual" role="status" hidden><span id="tt"></span><button id="tu">Desfazer</button></div>
 <script src="dados.js?v=%VERSAO%"></script>
 <script src="nuvem.js?v=%VERSAO%"></script>
