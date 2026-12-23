@@ -1,7 +1,8 @@
 // Raio da logo: o raio pintado na arte treme e a energia corre em volta dela.
-// Usa a placa de vídeo (WebGL). Sem WebGL, fica a arte parada. O botão no canto da arte para e liga o raio.
+// Desenha na hora com a placa de vídeo (WebGL). Sem ela, ou em aparelho lento, passa o mesmo raio já gravado (img/snd-raio-laco.webp).
+// O botão no canto da arte para e liga o raio.
 (()=>{
-const art=document.getElementById('art');if(!art||!window.WebGLRenderingContext)return;
+const art=document.getElementById('art');if(!art)return;
 const TR='1jau1vae2da62xa33g9x3x9m4d9b4u905b8q5u8l6e8h6w897e807u7o8a7d8u779c709v6tad6lau6bb95xbo5lc75dcp54d44sdi4edw40eb3meq38f72yfo2pg42dgk21h31thm1ri61win26j32iji2vjx39kb3nkp41l54dln4km74mmq4rna4rnq4go03zo33fo62voe2dor1yp51kpl18q10wqi0lr00drk0as409so09t50itd10te1ktb24t32msv34sr3oso47sn4rsi5bsa5ts56cs46ws27grv7zrk8fr78uqt98qf9nq4a3q2anq5b7q6brq6cbq9cuqedeqidxqjehqif1qeflq8g4q4gnq1h7puhqpni8pnispqjcptjwpwkfq2kzqhlbqzlirilqs1lvsllyt5lytpm0u8m4usm6vcm8vwmbwfmewzmhxjmkxzmuxunbxhnqx8o8x2orwpp5w5pavmpdv2phuipjtypjtepksupmsbpqrtpyrhqerdqxrdrhrds1reslrjt4rutls4u2sculshv4sjvoskw8skwrshxbs8xtrsy6r9yaqqy6q8xxprxnp9xfopxbo5x9nmx5n3wymlwpm2wlliwokywpkewpjuwpjawpiqwpi6wphnwph3wrgjwwg1x4fjxcezxgegxhdwxhdcxhcsxhc8xhboxhb4xhakxja0xn9hxq8xxr8dxr7txr79xo6wxa6uwq6uw66uvm6uv26uui6uty6ute6usu6usa6srq6kr867qt5sqg5aq74rq149pu3rpk3bp82xou2jog23o51nnv24nj2mnc35n63pn147mu4omj54m85llx5nle5jku5gkb5fjr5ej75ain4zi74khu45hg3wgz3pgg3jfx3cfe35ev30ec2xds2ud82ncq2ec822bs1qbc'; // o caminho do raio na arte de 1280 x 1280: dois caracteres por número
 const VOLTA=4.6,FX=92; // segundos para dar a volta; largura da faixa de luz para cada lado
 const VS=`
@@ -95,19 +96,20 @@ function liga(){const o={alpha:true,antialias:false,depth:false,stencil:false,po
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.uniform1i(g.getUniformLocation(P,k),i)});
  uT=g.getUniformLocation(P,'T');uQ=g.getUniformLocation(P,'Q');uX=g.getUniformLocation(P,'X');g.uniform1f(g.getUniformLocation(P,'L'),L);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);g.clearColor(0,0,0,0);mede();return true}
 function mede(){if(!g)return;const s=Math.max(384,Math.min(teto,Math.round(Math.max(cv.clientWidth,cv.clientHeight)*Math.max(1.5,Math.min(devicePixelRatio||1,2))/32)*32));if(cv.width!==s){cv.width=cv.height=s;g.viewport(0,0,s,s)}g.uniform1f(uX,1280/s)}
-function quadro(t){rq=requestAnimationFrame(quadro);const d=t-ult;if(d<passo)return;ult=t;if(d<900&&t-ini>3e3){md+=(d-md)*.03;if(md>passo*2.6){md=33;if(teto>512){teto=512;mede()}else{on=false;return vai()}}}
+function quadro(t){if(!g)return;rq=requestAnimationFrame(quadro);const d=t-ult;if(d<passo)return;ult=t;if(d<900&&t-ini>3e3){md+=(d-md)*.03;if(md>passo*2.6){md=33;if(teto>512){teto=512;mede()}else return grava()}}
  g.clear(g.COLOR_BUFFER_BIT);g.uniform1f(uT,t/1e3%(VOLTA*120));g.uniform1f(uQ,0);g.drawArrays(g.TRIANGLE_STRIP,...N[0]);g.drawArrays(g.TRIANGLE_STRIP,...N[1]);g.uniform1f(uQ,1);for(const x of N)g.drawArrays(g.TRIANGLE_STRIP,...x)}
 const mk=new Image();
 cv=document.createElement('canvas');cv.id='raio';cv.setAttribute('aria-hidden','true');
 // só gasta placa de vídeo com a logo na tela, a aba aberta e o raio ligado; com "reduzir movimento" no aparelho, começa parado
 on=!matchMedia('(prefers-reduced-motion:reduce)').matches;try{const s=localStorage.getItem('claims-raio');if(s)on=s==='1'}catch{}
 const bt=document.createElement('button');bt.id='rb';bt.type='button';
-function vai(){cancelAnimationFrame(rq);rq=0;ini=performance.now();cv.hidden=!on;bt.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${on?'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z':'M8 5l11 7-11 7z'}"/></svg>`;bt.title=on?'Parar o raio':'Ligar o raio';bt.setAttribute('aria-label',bt.title);if(g&&on&&vis)rq=requestAnimationFrame(quadro)}
+function vai(){cancelAnimationFrame(rq);rq=0;ini=performance.now();cv.hidden=!on;if(on&&cv.dataset.src&&!cv.src)cv.src=cv.dataset.src;bt.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${on?'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z':'M8 5l11 7-11 7z'}"/></svg>`;bt.title=on?'Parar o raio':'Ligar o raio';bt.setAttribute('aria-label',bt.title);if(g&&on&&vis)rq=requestAnimationFrame(quadro)}
 bt.onclick=()=>{on=!on;try{localStorage.setItem('claims-raio',on?'1':'0')}catch{}vai()};
+function grava(){cancelAnimationFrame(rq);g=null;if(!art.naturalWidth)return;const i=new Image();i.id='raio';i.alt='';i.setAttribute('aria-hidden','true');i.dataset.src='img/snd-raio-laco.webp';i.onerror=()=>{i.remove();bt.remove()};if(!bt.isConnected)art.after(bt);cv.remove();art.after(i);cv=i;vai()}
 mk.src='img/snd-raio.webp';
-Promise.all([art.decode(),mk.decode()]).then(()=>{art.after(cv,bt);if(!liga())throw 0;
- cv.addEventListener('webglcontextlost',e=>{e.preventDefault();cancelAnimationFrame(rq);g=null;cv.hidden=true});
- cv.addEventListener('webglcontextrestored',()=>{try{liga();vai()}catch{}});
+Promise.all([art.decode(),mk.decode()]).then(()=>{art.after(cv,bt);if(!liga())return grava();
+ cv.addEventListener('webglcontextlost',e=>{e.preventDefault();cancelAnimationFrame(rq);g=null;e.target.hidden=true});
+ cv.addEventListener('webglcontextrestored',e=>{if(e.target===cv)try{liga();vai()}catch{grava()}});
  new ResizeObserver(mede).observe(cv);new IntersectionObserver(e=>{vis=e[e.length-1].isIntersecting;vai()}).observe(art);vai()
-}).catch(e=>{cv.remove();bt.remove();if(e)console.warn('raio:',e)});
+}).catch(grava);
 })();
