@@ -325,6 +325,16 @@ async function api(req, env, url) {
 }
 
 // ---------- páginas
+// arquivos do site: jsDelivr primeiro; se ele falhar (acontece logo depois de uma versão nova), direto do GitHub. Erro nunca fica guardado
+async function arquivo(p, v) {
+  const cf = { cacheEverything: true, cacheTtlByStatus: { '200-299': 31536000, '300-599': 0 } };
+  let r;
+  for (const u of [`https://cdn.jsdelivr.net/gh/${REPO}@${v}/site${p}`, `https://raw.githubusercontent.com/${REPO}/${v}/site${p}`]) {
+    try { r = await fetch(u, { cf }); if (r.ok) return r } catch {}
+  }
+  return r || new Response(null, { status: 502 });
+}
+
 async function pagina(req, env, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Não achei.', { status: 405 });
   let p = url.pathname === '/' ? '/index.html' : url.pathname;
@@ -333,7 +343,8 @@ async function pagina(req, env, url) {
   const etag = env.VERSAO && `"${env.VERSAO}"`, vivo = ext === 'html' || ext === 'js';
   const h = { 'content-type': TIPOS[ext], 'cache-control': vivo ? 'no-cache' : 'public, max-age=604800', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow', ...(ext === 'html' ? { 'content-security-policy': CSP } : {}), ...(etag ? { etag } : {}) };
   if (etag && req.headers.get('if-none-match')?.includes(env.VERSAO)) return new Response(null, { status: 304, headers: h });
-  const r = env.VERSAO ? await fetch(`https://cdn.jsdelivr.net/gh/${REPO}@${env.VERSAO}/site${p}`, { cf: { cacheEverything: true, cacheTtl: 31536000 } }) : await env.ASSETS.fetch(new Request(url.origin + p));
+  const r = env.VERSAO ? await arquivo(p, env.VERSAO) : await env.ASSETS.fetch(new Request(url.origin + p));
+  if (!r.ok && ext === 'html') return new Response('<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="4"><title>PT SND</title><body style="background:#0a111d;color:#eaf4ff;font:18px system-ui;padding:40px 24px">O site está atualizando. Ele abre sozinho em alguns segundos.', { status: 503, headers: { 'content-type': TIPOS.html, 'cache-control': 'no-store', 'retry-after': '4' } });
   if (!r.ok) return new Response('Não achei.', { status: r.status === 404 ? 404 : 502 });
   if (!etag && r.headers.get('etag')) h.etag = r.headers.get('etag');
   return new Response(ext === 'html' ? (await r.text()).replaceAll('%ORIGEM%', url.origin) : r.body, { headers: h });
