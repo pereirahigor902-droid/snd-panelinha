@@ -335,19 +335,27 @@ async function arquivo(p, v) {
   return r || new Response(null, { status: 502 });
 }
 
+// cada página pede os arquivos da própria versão (?v=): na troca, ninguém recebe metade de cada uma. Só valem as versões anotadas no banco
+async function versao(env, url, ext) {
+  const v = url.searchParams.get('v') || '';
+  if (!env.VERSAO || v === env.VERSAO || ext === 'html' || !/^[0-9a-f]{40}$/.test(v)) return env.VERSAO;
+  const r = await env.DB?.prepare("SELECT 1 x FROM meta WHERE k='versoes' AND instr(v,?)>0").bind(v).first().catch(() => null);
+  return r ? v : env.VERSAO;
+}
+
 async function pagina(req, env, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Não achei.', { status: 405 });
   let p = url.pathname === '/' ? '/index.html' : url.pathname;
   const ext = p.split('.').pop();
   if (!/^\/[\w/.-]+$/.test(p) || p.includes('..') || !TIPOS[ext] || p === '/_worker.js') return Response.redirect(url.origin + '/' + url.search, 302);
-  const etag = env.VERSAO && `"${env.VERSAO}"`, vivo = ext === 'html' || ext === 'js';
-  const h = { 'content-type': TIPOS[ext], 'cache-control': vivo ? 'no-cache' : 'public, max-age=604800', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow', ...(ext === 'html' ? { 'content-security-policy': CSP } : {}), ...(etag ? { etag } : {}) };
-  if (etag && req.headers.get('if-none-match')?.includes(env.VERSAO)) return new Response(null, { status: 304, headers: h });
-  const r = env.VERSAO ? await arquivo(p, env.VERSAO) : await env.ASSETS.fetch(new Request(url.origin + p));
+  const v = await versao(env, url, ext), pediu = url.searchParams.get('v'), etag = v && `"${v}"`, vivo = ext === 'html' || ext === 'js';
+  const h = { 'content-type': TIPOS[ext], 'cache-control': v && pediu === v && ext !== 'html' ? 'public, max-age=31536000, immutable' : pediu && ext !== 'html' ? 'no-store' : vivo ? 'no-cache' : 'public, max-age=604800', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow', ...(ext === 'html' ? { 'content-security-policy': CSP } : {}), ...(etag ? { etag } : {}) };
+  if (etag && req.headers.get('if-none-match')?.includes(v)) return new Response(null, { status: 304, headers: h });
+  const r = v ? await arquivo(p, v) : await env.ASSETS.fetch(new Request(url.origin + p));
   if (!r.ok && ext === 'html') return new Response('<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="4"><title>PT SND</title><body style="background:#0a111d;color:#eaf4ff;font:18px system-ui;padding:40px 24px">O site está atualizando. Ele abre sozinho em alguns segundos.', { status: 503, headers: { 'content-type': TIPOS.html, 'cache-control': 'no-store', 'retry-after': '4' } });
   if (!r.ok) return new Response('Não achei.', { status: r.status === 404 ? 404 : 502 });
   if (!etag && r.headers.get('etag')) h.etag = r.headers.get('etag');
-  return new Response(ext === 'html' ? (await r.text()).replaceAll('%ORIGEM%', url.origin) : r.body, { headers: h });
+  return new Response(ext === 'html' ? (await r.text()).replaceAll('%ORIGEM%', url.origin).replaceAll('%VERSAO%', v || 'local') : r.body, { headers: h });
 }
 
 const saida = {
