@@ -28,6 +28,7 @@ const MOBS={
 'Grim Reaper':{hp:3900,xp:5500,r:[75,60,110,20,110,110,35]}};
 
 // Por hunt e andar: m = quantos mobs de cada tipo; k = classe: [elementos, dica, fonte, munição ou runa]
+// p = andar que vale para a hunt toda; sem = elemento medido em outro andar que não existe neste
 // fonte: g = guia, c = conta das resistências
 const DV='Divine Barrage e Divine Caldera';
 const ALM={EK:[['fogo','gelo'],'Arma ou imbuement de fogo, como no guia. Gelo bate igual.','g'],RP:[['sagrado','fogo'],DV+', com Firestorm Arrow.','g',['Firestorm Arrow']],MS:[['fogo'],'Morte não faz dano nenhum nas almas.','g'],ED:[['gelo'],'Avalanche e Forked Glacier.','g',['Avalanche Rune']]};
@@ -35,7 +36,7 @@ const NEE={RP:[['fisico'],'Diamond Arrow e Ethereal Barrage.','g',['Diamond Arro
 const GAZ='Fogo não: o Gazer nasce aqui e devolve.';
 const HUNTS=[
 {re:/cathedral/i,t:'Buried Cathedral',c:'Venore',p:'Burster Spectre',fl:[
- {n:'1º andar',m:{'Gazer Spectre':21,'Ripper Spectre':15,'Arachnophobica':12},k:{
+ {n:'1º andar',sem:'gelo',dn:'Medido no 3º andar, tirando o gelo: o Burster, que é quem bate de gelo, não nasce aqui. Sem número, porque este andar ninguém mediu.',m:{'Gazer Spectre':21,'Ripper Spectre':15,'Arachnophobica':12},k:{
   EK:[['gelo'],'Arma ou imbuement de gelo. Sem Burster neste andar, ele não volta.','g'],
   RP:[['sagrado','gelo'],DV+', com Froststorm Arrow.','c',['Froststorm Arrow']],
   MS:[['energia','morte'],GAZ,'c'],
@@ -47,14 +48,14 @@ const HUNTS=[
   MS:[['energia','morte'],GAZ,'c'],
   ED:[['terra','gelo'],'Terra volta no Ripper e gelo volta no Burster. Troque conforme o mob.','c'],
   EM:[['energia','terra'],'Terra volta no Ripper. Energia não volta em nenhum.','c']}},
- {n:'3º andar',m:{'Burster Spectre':24,'Gazer Spectre':21,'Arachnophobica':15,'Ripper Spectre':6},k:{
+ {n:'3º andar',p:1,m:{'Burster Spectre':24,'Gazer Spectre':21,'Arachnophobica':15,'Ripper Spectre':6},k:{
   EK:[['terra','energia'],'Terra bate mais e só volta no Ripper, que é pouco aqui. Energia não volta.','c'],
   RP:[['sagrado'],DV+'. O guia usa Firestorm Arrow, que volta no Gazer. Thunderstorm não volta.','g',['Thunderstorm Arrow']],
   MS:[['energia','morte'],GAZ,'c'],
   ED:[['terra'],'Forked Thorns. O guia completa com GFB, que volta no Gazer.','g'],
   EM:[['terra','energia'],'É o elemento do guia. Só volta no Ripper, que é pouco aqui.','g']}}],
  df:[{n:'Na frente, bloqueando',v:{fisico:35,gelo:16,morte:13,fogo:13,dreno:10,energia:7,terra:6}},{n:'Atrás, à distância',v:{gelo:38,dreno:21,fogo:13,energia:11,morte:7,terra:5,fisico:5}}],
- dn:'Medido no 3º andar. No 1º não nasce Burster, que é quem bate de gelo.'},
+ dn:'Medido no 3º andar.'},
 {re:/norcf/i,t:'Norcferatu',c:'Yalahar',p:'Norcferatu Heartless',fl:[
  {n:'West',x:/west/i,m:{'Norcferatu Heartless':43,'Norcferatu Nightweaver':40,'Orclops Bloodbreaker':40,'Gloom Maw':37,'Varg':37,'Dworc Shadowstalker':32},k:{...NEE,EK:[['gelo','terra','fogo'],'Os três batem igual na média.','g']},df:[{n:'',v:{fisico:48,morte:30,dreno:12,terra:9}}],dn:'Média de 5 hunts nas dungeons.'},
  {n:'Castelo',x:/fort|castel/i,m:{'Norcferatu Heartless':62,'Norcferatu Nightweaver':54,'Varg':40,'Gloom Maw':20,'Orclops Bloodbreaker':17,'Dworc Shadowstalker':12},k:{...NEE,EK:[['terra','gelo'],'Fogo fica logo atrás.','c']},df:[{n:'',v:{fisico:46,morte:33,terra:16,dreno:5}}],dn:'Média de 4 hunts no castelo.'}]},
