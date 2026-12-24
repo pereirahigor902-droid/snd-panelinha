@@ -47,8 +47,9 @@ const nv=v=>Object.hasOwn(VOC,v)?v:'';
 const gLe=d=>({n:String(d.n||'').slice(0,60),k:Object.fromEntries(VK.map(v=>{const c=d.k?.[v]||{},l=x=>(Array.isArray(x)?x:[]).map(String),o={};if(Array.isArray(c.a))o.a=l(c.a).filter(e=>ELEM[e]).slice(0,5);if(Array.isArray(c.d))o.d=l(c.d).filter(e=>ELEM[e]).slice(0,5);if(Array.isArray(c.i))o.i=l(c.i).map(s=>s.slice(0,48)).slice(0,16);if(c.t)o.t=String(c.t).slice(0,200);return[v,o]}).filter(x=>Object.keys(x[1]).length))});
 const nk=s=>String(s??'').replace(/\s+/g,' ').trim().slice(0,30);
 const claim=(id,d)=>({code:'',note:'',st:'ok',...d,id,s:+d.s,e:+d.e,hunt:String(d.hunt||''),fe:d.fe===true,xp:d.xp!==false,pt:d.pt&&typeof d.pt==='object'?Object.fromEntries(VL.map(v=>[v,Math.min(MAX,Math.max(0,Math.floor(+d.pt[v])||0))])):{...DP}});
+const nms=a=>(Array.isArray(a)?a:[]).map(s=>String(s).slice(0,40)).filter(Boolean).slice(0,4);
 function member(id,d){const r={};for(const[k,x]of Object.entries(d.r||{}))if(x&&/^[vtn]$/.test(x.s))r[k]={s:x.s,t:+x.t||0,n:nk(x.n)||nk(d.nick)||'?',v:nv(x.v)||nv(d.voc)||'EK',l:+x.l||0};
- return{id,nick:nk(d.nick)||'?',voc:nv(d.voc)||'EK',lvl:+d.lvl||0,own:d.own===true,cg:d.own===true?'lider':d.cg==='adm'||d.cg==='vice'?d.cg:d.lead===true?'vice':'',man:d.manual===true,raw:d,r,up:(Array.isArray(d.up)?d.up:[]).filter(e=>e&&nv(e.v)&&+e.a>+e.de&&+e.de>0&&+e.t>0).slice(0,6).map(e=>({n:nk(e.n)||nk(d.nick),v:e.v,de:+e.de,a:+e.a,t:+e.t})),ch:(Array.isArray(d.ch)?d.ch:[]).filter(c=>c&&nv(c.v)&&nk(c.n)).slice(0,6).map(c=>({n:nk(c.n),v:c.v,l:+c.l||0}))}}
+ return{id,nick:nk(d.nick)||'?',voc:nv(d.voc)||'EK',lvl:+d.lvl||0,own:d.own===true,cg:d.own===true?'lider':d.cg==='adm'||d.cg==='vice'?d.cg:d.lead===true?'vice':'',man:d.manual===true,raw:d,r,up:(Array.isArray(d.up)?d.up:[]).filter(e=>e&&nv(e.v)&&+e.a>+e.de&&+e.de>0&&+e.t>0).slice(0,6).map(e=>({n:nk(e.n)||nk(d.nick),v:e.v,de:+e.de,a:+e.a,t:+e.t})),mo:(F&&Array.isArray(d.mo)?d.mo:[]).filter(e=>e&&+e.t>0&&+e.l>0).slice(0,12).map(e=>({n:nk(e.n)||nk(d.nick),v:nv(e.v)||nv(d.voc)||'EK',l:+e.l,t:+e.t,e:+e.e||+e.t,q:nms(e.q),p:nms(e.p),x:+e.x||0})),ch:(Array.isArray(d.ch)?d.ch:[]).filter(c=>c&&nv(c.v)&&nk(c.n)).slice(0,6).map(c=>({n:nk(c.n),v:c.v,l:+c.l||0}))}}
 const raw=c=>({hunt:c.hunt,code:c.code,s:c.s,e:c.e,st:c.st,note:c.note,m:c.m||'cl',pt:c.pt,...(c.fe?{fe:true}:{}),...(c.xp===false?{xp:false}:{})});
 const byT=(a,b)=>a.t-b.t;
 // level de agora: o do cadastro vale mais que o do dia em que a pessoa confirmou
@@ -123,7 +124,7 @@ function fit(i){const u=i.src;if(!FT[u]){let t='none';try{const w=i.naturalWidth
  if(e>a){const m=Math.max(w,h),k=Math.min(2,.92/Math.max((e-a)/m,(f-b)/m)),cx=.5+((a+e)/2-w/2)/m,cy=.5+((b+f)/2-h/2)/m;t=`translate(${(.5-cx)*k*100}%,${(.5-cy)*k*100}%) scale(${k})`}}catch{}FT[u]=t}
  i.style.transform=FT[u]}
 document.addEventListener('load',e=>{const d=e.target.dataset;if(d?.n||d?.v||d?.it)fit(e.target)},true);
-document.addEventListener('error',e=>{const n=e.target.dataset?.n;if(e.target.src?.startsWith?.(OFI))RUIM.add(e.target.src);if(n)e.target.outerHTML=sym(n);else if(e.target.dataset?.it)e.target.outerHTML=itD(itm(e.target.dataset.it));else if(nv(e.target.dataset?.v))e.target.outerHTML=ico(e.target.dataset.v)},true);
+document.addEventListener('error',e=>{const n=e.target.dataset?.n;if(e.target.src?.startsWith?.(OFI))RUIM.add(e.target.src);if(n)e.target.outerHTML=e.target.dataset.k?CAV:sym(n);else if(e.target.dataset?.it)e.target.outerHTML=itD(itm(e.target.dataset.it));else if(nv(e.target.dataset?.v))e.target.outerHTML=ico(e.target.dataset.v)},true);
 
 // ---------- destaque: a faixa com todas as hunts e a escolhida em tamanho grande
 let hc=null,sel='';
@@ -184,26 +185,48 @@ function ligados(){const t=F&&gotM?F.visto():0;$('olp').hidden=!t;if(!t)return;
  ht('olh',`Online no Tibia <span class="tag">${a.length} de ${T.length}</span>`);
  ht('oll',(a.slice(0,8).map(([m,n])=>{const c=m.ch.find(x=>x.n===n)||{v:m.voc,l:m.lvl},l=n===m.nick?m.lvl:c.l;return `<div class="evr" style="--c:var(--${c.v})"><span class="of">${vi(c.v)}${OL}</span><span><b>${esc(n)}</b><span class="sm dim">${VOC[c.v]}${l?', level '+l:''}</span></span></div>`}).join('')||'<p class="dim">Ninguém da PT está online agora.</p>')+`${a.length>8?`<p class="sm dim">e mais ${a.length-8}</p>`:''}<p class="sm dim" style="margin-top:8px">Conferido ${ha(t)}.</p>`)}
 
-// ---------- quem subiu de level: uma mensagem para cada pessoa que abre o site e a lista na página inicial
+// ---------- o que aconteceu no Tibia: quem subiu de level e quem morreu. Uma mensagem para cada pessoa que abre o site e as listas na página inicial
 const ha=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<1?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.floor(m/60)} h`:m<2880?'ontem':`há ${Math.floor(m/1440)} dias`};
 // avanços seguidos da mesma pessoa viram um só; dia=1 junta só os do mesmo dia
 function ups(de,dia){const g=new Map();Object.values(MR).flatMap(m=>m.up.map(e=>({...e,id:m.id}))).filter(e=>e.t>de).sort((a,b)=>a.t-b.t).forEach(e=>{const k=[e.id,e.n.toLowerCase(),dia?iso(e.t):''].join('|'),o=g.get(k);o?Object.assign(o,{a:e.a,t:e.t,v:e.v}):g.set(k,{...e})});return [...g.values()].filter(e=>e.a>e.de).sort((a,b)=>b.t-a.t)}
 const upR=(e,x='')=>`<div class="evr" style="--c:var(--${e.v})"><span class="of">${vi(e.v)}</span><span><b>${esc(e.n)}</b><span class="sm dim">level ${e.de} → <b class="xp">${e.a}</b></span></span>${x}</div>`;
 function evol(){const a=ups(Date.now()-14*D,1).slice(0,5);$('evp').hidden=!a.length;ht('ev',a.map(e=>upR(e,`<span class="sm dim">${ha(e.t)}</span>`)).join(''))}
-let vu=0,upT=0;try{vu=+localStorage.getItem('claims-ups')||0}catch{}
-const upF=()=>{clearTimeout(upT);$('up').hidden=true;if(upN)ouviu()},upE=s=>{clearTimeout(upT);upT=setTimeout(upF,s*1e3)};
+// mortes, lidas pelo servidor na página do personagem no Tibia: t = hora da morte, e = quando o site ficou sabendo, q = bichos, p = jogadores, x = quantos mais
+const mrt=(de,c='t')=>Object.values(MR).flatMap(m=>m.mo.map(e=>({...e,id:m.id}))).filter(e=>e[c]>de).sort((a,b)=>b.t-a.t);
+const qd=t=>Date.now()-t<36e5?ha(t):`${iso(t)===iso(Date.now())?'hoje':iso(t)===iso(Date.now()-D)?'ontem':fmt(t,{day:'2-digit',month:'2-digit'})} às ${hm(t)}`;
+// o Tibia escreve o nome do mob em minúsculas
+const MBL=new Map([...MBS].map(n=>[n.toLowerCase(),n])),bic=s=>MBL.get(s.toLowerCase())||s.replace(/[^\s-]+/g,(w,i)=>i&&/^(of|the|and|in|to|a)$/i.test(w)?w:cap(w));
+const praQ=e=>{const a=[...e.q.map(bic),...e.p],k=a.slice(0,3),x=a.length-k.length+e.x;return !a.length?'':' para '+(x?k.join(', ')+' e mais '+x:junta(k))};
+const CAV='<svg class="cv" aria-hidden="true"><use href="#cv"/></svg>',kI=e=>{const n=e.q[0]?bic(e.q[0]):'',f=n&&(img(n)||ofi(`library/${RACA[n]||key(n)}.gif`));return `<span class="pic kl">${f?`<img src="${f}" alt="" data-n="${esc(n)}" data-k="1">`:CAV}</span>`};
+const moR=e=>`<div class="evr" style="--c:var(--${e.v})"><span class="of">${vi(e.v)}</span><span><b>${esc(e.n)}</b><span class="sm">${esc(praQ(e).trim())}</span><span class="sm dim">lvl ${e.l}, <span class="nb">${qd(e.t)}</span></span></span>${kI(e)}</div>`;
+function morto(){const a=mrt(Date.now()-30*D),h=a.filter(e=>Date.now()-e.t<D),lido=!!F&&Object.values(MR).some(m=>Array.isArray(m.raw.mo));$('mtp').hidden=!lido;$('mtf').hidden=!lido||!h.length;if(!lido)return;
+ ht('mt',a.slice(0,4).map(moR).join('')||'<p class="dim">Ninguém da PT morreu nos últimos 30 dias.</p>');$('mtd').hidden=a.length<5;$('mts').textContent=$('mtd').open?'Ver menos':`Ver mais ${a.length-4}`;ht('mtl',a.slice(4).map(moR).join(''));
+ if(h.length)ht('mtf',`${CAV}<span><b>${esc(h[0].n)}</b> ${esc('morreu'+praQ(h[0]))}, <span class="nb">${qd(h[0].t)}</span>${h.length>1?`<span class="sm dim">e mais ${pl(h.length-1,'morte','mortes')} nas últimas 24 horas</span>`:''}</span><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`)}
+$('mtd').ontoggle=morto;
+// uma mensagem por vez, morte primeiro. vu = até onde a pessoa já viu, ou = até onde já ouviu, n = som na fila
+const AVS=[{k:'mo',v:'claims-mortes',o:'claims-mortesom',l:de=>mrt(de,'e'),t:e=>e.e,m:a=>moM(a),s:()=>dobre()},{k:'up',v:'claims-ups',o:'claims-upsom',l:de=>ups(de),t:e=>e.t,m:a=>upM(a),s:()=>fanfarra()}];
+for(const a of AVS){a.vu=a.ou=a.n=0;try{a.vu=+localStorage.getItem(a.v)||0;a.ou=+localStorage.getItem(a.o)||0}catch{}}
+let upT=0,atual=null;
+const upF=()=>{clearTimeout(upT);$('up').hidden=true;if(atual?.n)ouviu(atual);atual=null},upE=s=>{clearTimeout(upT);if(!$('up').hidden)upT=setTimeout(upF,s*1e3)};
 // a mensagem só aparece com a página à vista e sem outra janela na frente; quem abre depois vê o que perdeu (na primeira vez, o último dia). O som toca mesmo com a página em outra aba
-function subiu(){if(!gotM||!$('up').hidden)return;const a=ups(vu||Date.now()-D);if(!a.length)return;
- if(document.hidden){upN=a[0].t;return upToca()}
- if(document.querySelector('dialog[open]'))return;
- vu=Math.max(...Object.values(MR).flatMap(m=>m.up.map(e=>e.t)));try{localStorage.setItem('claims-ups',vu)}catch{}
- upN=a[0].t;upM(a);upToca()}
-function upM(a,teste){const e=a[0],eu=e.id===myId(),um=a.length===1;$('up').style.setProperty('--c',`var(--${e.v})`);
+function subiu(){if(!gotM)return;if(!$('up').hidden)return toca();
+ for(const a of AVS){const l=a.l(a.vu||Date.now()-D);if(!l.length)continue;const n=Math.max(...l.map(a.t));
+  if(document.hidden){if(n>a.ou)a.n=n;continue}
+  if(document.querySelector('dialog[open]'))return;
+  a.vu=Math.max(...Object.values(MR).flatMap(m=>m[a.k].map(a.t)));try{localStorage.setItem(a.v,a.vu)}catch{}
+  a.n=n;atual=a;a.m(l);break}
+ toca()}
+function upM(a,teste){const e=a[0],eu=e.id===myId(),um=a.length===1;$('up').className='';$('up').style.setProperty('--c',`var(--${e.v})`);
  $('upc').innerHTML=um?`<span class="of">${vi(e.v)}</span><div><p class="k">${teste?'Teste: é assim que aparece':eu?'Parabéns, você evoluiu!':'Subiu de level!'}</p><b>${esc(e.n)}</b><p>${eu&&!teste?'Você avançou':'avançou'} do level ${e.de} para o ${e.a}</p></div><strong aria-hidden="true">${e.a}</strong>`
  :`<div><p class="k">${a.length} pessoas subiram de level!</p>${a.slice(0,5).map(x=>upR(x)).join('')}${a.length>5?`<p class="sm dim">e mais ${a.length-5}</p>`:''}</div>`;
  $('up').hidden=false;upE(um?10:15);
  const s=um&&$('upc').querySelector('strong');if(s&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const t0=performance.now(),f=t=>{const k=Math.min(1,(t-t0)/900);s.textContent=Math.round(e.de+(e.a-e.de)*k);if(k<1)requestAnimationFrame(f)};s.textContent=e.de;requestAnimationFrame(f)}}
+function moM(a,teste){const e=a[0],um=a.length===1;$('up').className='mrt';$('up').style.setProperty('--c',`var(--${e.v})`);
+ $('upc').innerHTML=um?`<span class="of">${vi(e.v)}</span><div><p class="k">${teste?'Teste: é assim que aparece':'Morte na PT'}</p><b>${esc(e.n)}</b><p>${esc((!teste&&e.id===myId()?'Você morreu':'Morreu')+praQ(e))}</p><p class="sm dim">level ${e.l}, <span class="nb">${qd(e.t)}</span></p></div>${kI(e)}`
+ :`<div><p class="k">${a.length} mortes na PT</p>${a.slice(0,5).map(moR).join('')}${a.length>5?`<p class="sm dim">e mais ${a.length-5}</p>`:''}</div>`;
+ $('up').hidden=false;upE(um?12:16)}
 $('up').onpointerenter=()=>clearTimeout(upT);$('up').onpointerleave=()=>upE(4);$('upx').onclick=upF;
+$('mtf').onclick=()=>$('mtp').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'});
 // sem servidor (site dentro do Claude), o avanço é anotado quando a própria pessoa ou o líder muda o level
 const anota=(m,n,v,l)=>F||!m||!(m.lvl>0)||l<=m.lvl||n.toLowerCase()!==m.nick.toLowerCase()?{}:{up:[{n,v,de:m.lvl,a:l,t:Date.now()},...m.up].slice(0,6)};
 
@@ -296,7 +319,7 @@ function cls(){const v=cv();
 // ---------- membros
 function membros(){const n=Date.now(),b=boss(),my=myId(),al=alto(),a=Object.values(MR).sort((x,y)=>CO.indexOf(x.cg)-CO.indexOf(y.cg)||x.nick.localeCompare(y.nick));
  ht('ml',a.map(m=>{const k=L.filter(c=>c.e>n&&m.r[c.id]?.s==='v').length;
-  return `<article class="mm pn" style="--c:var(--${m.voc})"><span class="of">${vi(m.voc)}${noT(m)?OL:''}</span><div><b>${esc(m.nick)}</b>${(o=>o?` <span class="tag onl">${OL}Online${o===m.nick?'':' com '+esc(o)}</span>`:'')(noT(m))}${m.cg?` <span class="tag">${CG[m.cg]}</span>`:''}${m.id===my?' <span class="tag ok">Você</span>':''}<p class="sm dim">${VOC[m.voc]}, ${m.lvl?'level '+m.lvl:'<span class="hot">falta o level</span>'}</p>${m.lvl?`<p class="sm dim">Divide XP com ${xpLo(m.lvl)} a ${xpHi(m.lvl)}</p>`:''}${(e=>e?`<p class="sm xu">Subiu do ${e.de} para o ${e.a}, ${ha(e.t)}</p>`:'')(ups(n-7*D).find(e=>e.id===m.id))}<p class="sm">${k?'Confirmou '+pl(k,'hunt','hunts'):'Nenhuma hunt confirmada'}</p>${m.man?`<p class="sm dim">Colocado pelo líder.${al?' Só recebe cargo depois que entrar no site.':''}</p>`:''}</div>
+  return `<article class="mm pn" style="--c:var(--${m.voc})"><span class="of">${vi(m.voc)}${noT(m)?OL:''}</span><div><b>${esc(m.nick)}</b>${(o=>o?` <span class="tag onl">${OL}Online${o===m.nick?'':' com '+esc(o)}</span>`:'')(noT(m))}${m.cg?` <span class="tag">${CG[m.cg]}</span>`:''}${m.id===my?' <span class="tag ok">Você</span>':''}<p class="sm dim">${VOC[m.voc]}, ${m.lvl?'level '+m.lvl:'<span class="hot">falta o level</span>'}</p>${m.lvl?`<p class="sm dim">Divide XP com ${xpLo(m.lvl)} a ${xpHi(m.lvl)}</p>`:''}${(e=>e?`<p class="sm xu">Subiu do ${e.de} para o ${e.a}, ${ha(e.t)}</p>`:'')(ups(n-7*D).find(e=>e.id===m.id))}${(e=>e?`<p class="sm mrc">${CAV}<span>${esc('Morreu'+praQ(e))}, <span class="nb">${qd(e.t)}</span></span></p>`:'')(mrt(n-7*D).find(e=>e.id===m.id))}<p class="sm">${k?'Confirmou '+pl(k,'hunt','hunts'):'Nenhuma hunt confirmada'}</p>${m.man?`<p class="sm dim">Colocado pelo líder.${al?' Só recebe cargo depois que entrar no site.':''}</p>`:''}</div>
   ${b&&m.man?`<form class="r fl_" data-fl="${esc(m.id)}"><input type="number" min="1" max="9999" inputmode="numeric" value="${m.lvl||''}" placeholder="Level" aria-label="Level de ${esc(m.nick)}"><button>Salvar level</button></form>`:''}
   ${m.id===my?'<div class="r"><button data-me="1">Trocar nick, vocação ou level</button></div>':m.own?'':`${al&&!m.man&&(own||m.cg!=='vice')?`<label class="crg">Cargo<select data-cg="${esc(m.id)}">${(own?['','adm','vice']:['','adm']).map(k=>`<option value="${k}" ${k===m.cg?'selected':''}>${CG[k]}</option>`).join('')}</select></label>`:''}${al&&(own||m.cg!=='vice')||b&&m.man?`<div class="r">${F&&!m.man?`<button data-zp="${esc(m.id)}">Zerar PIN</button>`:''}<button data-mx="${esc(m.id)}">Remover</button></div>`:''}`}</article>`}).join('')||`<p class="dim">${gotM?'Ninguém entrou ainda.':esc(fail||'Carregando…')}</p>`);
  $('iv').hidden=!b;$('atl').hidden=!(F&&b&&a.length);$('lvi').hidden=!F;$('cgx').hidden=!b;if($('ivt'))$('ivt').hidden=!al;if(F&&b)ht('ivl',`<span class="dim" style="overflow-wrap:anywhere">${esc(F.link())}</span>`)}
@@ -376,8 +399,8 @@ document.addEventListener('change',e=>{const k=e.target.dataset?.lq;if(!k)return
 
 // ---------- avisos
 let ctx=null,sing=0,last=Date.now();
-const wake=()=>{try{ctx??=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume().then(()=>{sBtn();upToca()},()=>{})}catch{}sBtn();upToca()};
-function sBtn(){$('snd').textContent=!P.snd?'Som desligado':ctx?.state==='running'?'Som ligado':'Toque para liberar o som';$('snd').setAttribute('aria-pressed',P.snd);const u=P.up!==false;$('ups').textContent=u?'Som de up ligado':'Som de up desligado';$('ups').setAttribute('aria-pressed',u);$('ups').disabled=!P.snd}
+const wake=()=>{try{ctx??=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume().then(()=>{sBtn();toca()},()=>{})}catch{}sBtn();toca()};
+function sBtn(){$('snd').textContent=!P.snd?'Som desligado':ctx?.state==='running'?'Som ligado':'Toque para liberar o som';$('snd').setAttribute('aria-pressed',P.snd);const u=P.up!==false;$('ups').textContent=u?'Som de up ligado':'Som de up desligado';$('ups').setAttribute('aria-pressed',u);const o=P.mo!==false;$('mos').textContent=o?'Som de morte ligado':'Som de morte desligado';$('mos').setAttribute('aria-pressed',o);$('ups').disabled=$('mos').disabled=!P.snd;$('mor').hidden=!F}
 function bell(){if(!P.snd||ctx?.state!=='running')return;[[659,0],[880,.18],[1319,.36]].forEach(([f,d])=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+d;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.7);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.75)})}
 // som de up, feito na hora e sem arquivo: notas subindo, um acorde aberto e um brilho no fim
 function fanfarra(c=ctx){const t0=c.currentTime+.03,m=c.createGain(),f=c.createBiquadFilter();m.gain.value=.75;f.type='lowpass';f.frequency.setValueAtTime(1700,t0);f.frequency.exponentialRampToValueAtTime(8000,t0+.5);f.connect(m).connect(c.destination);
@@ -385,10 +408,13 @@ function fanfarra(c=ctx){const t0=c.currentTime+.03,m=c.createGain(),f=c.createB
  [392,523.25,659.25,783.99].forEach((h,i)=>{nota(h,i*.085,.24,.34);nota(h,i*.085,.17,.1,'sawtooth',6)});
  [[523.25,.2],[783.99,.2],[1046.5,.27],[1318.5,.17]].forEach(([h,v],i)=>{nota(h,.35+i*.012,1.25,v);nota(h,.35,.75,v*.28,'sawtooth',i%2?7:-7)});nota(130.81,.35,.55,.34,'sine');
  [2093,2637,3136,4186].forEach((h,i)=>nota(h,.52+i*.09,.4,.075,'sine'))}
-// toca uma vez para cada leva de avanços; se o navegador ainda não liberou o som, toca no primeiro toque enquanto a mensagem está na tela
-let upN=0,ouv=0;try{ouv=+localStorage.getItem('claims-upsom')||0}catch{}
-const ouviu=()=>{ouv=Math.max(ouv,upN);upN=0;try{localStorage.setItem('claims-upsom',ouv)}catch{}};
-function upToca(){if(!upN||!P.snd||P.up===false||sing||ctx?.state!=='running')return;const novo=upN>ouv;ouviu();if(novo)fanfarra()}
+// som de morte: três notas graves descendo, como sino ao longe
+function dobre(c=ctx){const t0=c.currentTime+.03,m=c.createGain(),f=c.createBiquadFilter();m.gain.value=.8;f.type='lowpass';f.frequency.setValueAtTime(3200,t0);f.frequency.exponentialRampToValueAtTime(700,t0+2.4);f.connect(m).connect(c.destination);
+ const nota=(hz,t,d,v,tipo='sine')=>{const o=c.createOscillator(),g=c.createGain();o.type=tipo;o.frequency.value=hz;g.gain.setValueAtTime(.0001,t0+t);g.gain.exponentialRampToValueAtTime(v,t0+t+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+t+d);o.connect(g).connect(f);o.start(t0+t);o.stop(t0+t+d+.03)};
+ [[392,0,1.1],[311.13,.42,1.2],[261.63,.84,1.9]].forEach(([h,t,d],i)=>{const v=.27+i*.03;nota(h,t,d,v,'triangle');nota(h/2,t,d,v*.7);nota(h*2.4,t,d*.5,v*.3);nota(h*3.01,t,d*.35,v*.2)})}
+// toca uma vez para cada leva de novidades, um som depois do outro; se o navegador ainda não liberou o som, toca no primeiro toque enquanto a mensagem está na tela
+let livre=0;const ouviu=a=>{a.ou=Math.max(a.ou,a.n);a.n=0;try{localStorage.setItem(a.o,a.ou)}catch{}};
+function toca(){if(!P.snd||sing||ctx?.state!=='running'||ctx.currentTime<livre)return;const a=AVS.find(a=>a.n&&P[a.k]!==false&&(document.hidden||a===atual));if(!a)return;const novo=a.n>a.ou;ouviu(a);if(novo){livre=ctx.currentTime+2.8;a.s()}}
 const T0=document.title;
 function quiet(){clearInterval(sing);sing=0;document.title=T0}
 function alarm(k,h,t){quiet();$('ak').textContent=k;$('ah').textContent=h;$('at').textContent=t;if($('av').open)$('av').close();$('av').showModal();let i=0;bell();document.title='⚔ '+k+' '+h;
@@ -402,7 +428,7 @@ function avisos(){ht('ld','<span>Avisar antes:</span>'+[60,30,15,5].map(m=>`<but
  ht('aw','<span>Avisar de:</span>'+[['','Todas as hunts'],['*v','Só as que confirmei']].map(([k,t])=>`<button data-aw="${k}" aria-pressed="${k===(P.aw==='*v'?'*v':'')}">${t}</button>`).join(''));sBtn()}
 
 function head(){const m=me();ht('me',m?`<b style="color:var(--${m.voc});display:flex">${vi(m.voc)}</b><span>${esc(m.nick)}</span>`:'Entrar');$('me').className=m?'':'p';$('me').setAttribute('aria-label',m?`${m.nick}, ${VOC[m.voc]}. Trocar nick ou vocação`:'Entrar com nick e vocação');$('me2').hidden=!!m}
-function all(){lvr();head();rail();hero();list();agenda();ligados();evol();week();cls();membros();loot();avisos();if(sid)rsh();
+function all(){lvr();head();rail();hero();list();agenda();ligados();evol();morto();week();cls();membros();loot();avisos();if(sid)rsh();
  if(want&&L.some(c=>c.id===want)){const w=want;want=null;sheet(w)}}
 let mi_=-1;
 function tick(){const n=Date.now(),m=new Date(n).getMinutes();clock();check();subiu();
@@ -546,7 +572,7 @@ $('pf').onsubmit=async e=>{e.preventDefault();const c=L.find(x=>x.id===sid),n=nk
  if(!a.l){$('plv').focus();return toast('Digite o level. É ele que mostra se a PT divide XP.')}
  if(!cabe(fx,a.l))return toast(`Level ${a.l} não divide XP em ${c.hunt} (${fx.a} a ${fx.b}). Para colocar assim mesmo, desligue a trava desta hunt.`);
  if(m?await save('members/'+m.id,'update',{r:{[c.id]:a},...(m.man&&m.nick===a.n?{lvl:a.l}:{})}):await save('members/m_'+rnd(),'set',{nick:n,voc:v,lvl:a.l,manual:true,at:Date.now(),ch:[],r:{[c.id]:a}})){$('pn').value=$('plv').value='';toast(`${n} está na lista: ${c.hunt}`)}};
-$('shx').onclick=()=>$('sh').close();$('sh').addEventListener('close',()=>{sid=''});
+$('shx').onclick=()=>$('sh').close();$('sh').addEventListener('close',()=>{if(!$('sh').open)sid=''});
 for(const i of['sh','lg','gd'])$(i).addEventListener('click',e=>{if(e.target===$(i))$(i).close()});
 
 // ---------- marcar e editar hunt
@@ -645,8 +671,9 @@ document.addEventListener('change',e=>{const t=e.target;if(t.type!=='file'||!t.f
 $('ax').onclick=()=>$('av').close();$('av').addEventListener('close',quiet);
 $('tu').onclick=()=>{const u=undo;hide();u?.()};
 $('tst').onclick=()=>{wake();setTimeout(()=>alarm('Faltam 30 minutos','Teste de aviso','É assim que a hunt vai te chamar.'),150)};
-$('ups').onclick=()=>{P.up=P.up===false;keep();wake()};
+$('ups').onclick=()=>{P.up=P.up===false;keep();wake()};$('mos').onclick=()=>{P.mo=P.mo===false;keep();wake()};
 $('upq').onclick=()=>{const m=me(),l=m?.lvl||100;wake();upF();upM([{id:'',n:m?.nick||'Seu personagem',v:m?.voc||'MS',de:l,a:l+1}],1);if(ctx)ctx.state==='running'?fanfarra():ctx.resume().then(()=>fanfarra(),()=>{})};
+$('moq').onclick=()=>{const m=me();wake();upF();moM([{id:'',n:m?.nick||'Seu personagem',v:m?.voc||'MS',l:m?.lvl||100,t:Date.now(),q:['falcon knight'],p:[],x:0}],1);if(ctx)ctx.state==='running'?dobre():ctx.resume().then(()=>dobre(),()=>{})};
 $('snd').onclick=()=>{if(ctx?.state==='running'||!P.snd)P.snd=!P.snd;keep();wake()};
 $('q').oninput=list;
 $('pv').onclick=()=>{wk--;week()};$('nx').onclick=()=>{wk++;week()};$('td').onclick=()=>{wk=0;week()};
