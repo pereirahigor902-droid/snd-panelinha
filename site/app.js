@@ -86,8 +86,10 @@ const ico=v=>`<svg class="ic" aria-hidden="true"><use href="#${v}"/></svg>`;
 // o outfit da classe, ou o símbolo enquanto não tiver foto
 const vi=v=>v==='LV'?ico('i-eu'):img(VOC[v])?`<img class="ic" src="${img(VOC[v])}" alt="" data-v="${v}">`:ico(v);
 const vn=v=>v==='LV'?'Livre':VOC[v];
-const face=(v,t,k='',l)=>`<span class="sl ${k}" style="--c:var(--${v})" title="${v==='LV'?'Vaga livre, qualquer classe':VOC[v]}"><span class="of">${vi(v)}</span><span class="nm">${esc(t)}</span>${l===undefined?'':`<span class="lv ${l?'':'q'}">lvl ${l||'?'}</span>`}</span>`;
-const chips=(r,old)=>`<div class="pt">${r.sl.map(x=>x.p?face(x.p.v,x.p.n,'on',x.p.l):old?'':face(x.v,vn(x.v))).join('')}${old?'':r.rs.map(x=>face(x.v,x.n+' (reserva)','rs',x.l)).join('')}</div>`;
+// quem está online no Tibia agora (só no site com servidor, que lê a lista do jogo a cada 5 minutos)
+const onl=n=>!!F&&F.online(n),OL='<i class="ol" aria-hidden="true"></i>',onT=n=>onl(n)?'<span class="vh"> (online no Tibia)</span>':'';
+const face=(v,t,k='',l,o)=>`<span class="sl ${k}" style="--c:var(--${v})" title="${v==='LV'?'Vaga livre, qualquer classe':VOC[v]}${o?', online no Tibia agora':''}"><span class="of">${vi(v)}${o?OL:''}</span><span class="nm">${esc(t)}${o?'<span class="vh"> (online no Tibia)</span>':''}</span>${l===undefined?'':`<span class="lv ${l?'':'q'}">lvl ${l||'?'}</span>`}</span>`;
+const chips=(r,old)=>`<div class="pt">${r.sl.map(x=>x.p?face(x.p.v,x.p.n,'on',x.p.l,!old&&onl(x.p.n)):old?'':face(x.v,vn(x.v))).join('')}${old?'':r.rs.map(x=>face(x.v,x.n+' (reserva)','rs',x.l,onl(x.n))).join('')}</div>`;
 const lock='<svg class="ic" aria-hidden="true"><use href="#lk"/></svg>',okI='<svg class="ic" aria-hidden="true"><use href="#ck"/></svg>';
 const tag=(c,r)=>c.e<=Date.now()?'':r.full?`<span class="tag ok">${lock}PT completa</span>`:c.fe?`<span class="tag">${lock}Fechada</span>`:c.st==='time'?'<span class="tag fa">Falta time</span>':`<span class="tag">${r.k?(r.n-r.k===1?'Falta 1':'Faltam '+(r.n-r.k)):pl(r.n,'vaga','vagas')}</span>`;
 const xpT=(c,r=roster(c))=>{const x=c.e>Date.now()?xpF(c,r):null;return !x?'':x.ruim?`<p class="sm hot">${esc(x.ruim)}</p>`:x.livre?'':`<p class="sm dim">Divide XP: level <b class="xp">${x.a} a ${x.b}</b></p>`};
@@ -162,7 +164,14 @@ function list(){const n=Date.now(),q=$('q').value.trim().toLowerCase();if(who===
 function agenda(){const n=Date.now(),m=me(),a=m?L.filter(c=>c.e>n&&/[vt]/.test(m.r[c.id]?.s||'')):[],mi=livres();
  ht('ag',(!m?`<p class="dim">Entre com seu nick para ver aqui as hunts que você confirmou.</p>`:a.length?a.map(c=>{const x=a.find(o=>o!==c&&o.s<c.e&&o.e>c.s);return `<button class="ag" data-o="${esc(c.id)}"><b>${esc(c.hunt)}</b><span class="sm dim">${m.r[c.id].s==='t'?'talvez':rel(c.s)}</span><span class="sm dim">${dd(c.s)}, ${hm(c.s)} às ${hm(c.e)}</span>${x?`<span class="sm hot" style="grid-column:1/-1">Bate com ${esc(x.hunt)}</span>`:''}</button>`}).join(''):'<p class="dim">Você não confirmou nenhuma hunt ainda.</p>')+(mi.length>1?`<button data-mi="1" style="width:100%;margin-top:10px">${a.length?`Vou nas outras ${mi.length}`:`Vou nas ${mi.length} disponíveis`}</button>`:''));
  const q=(i,t,at,k)=>`<${k||'button'} ${at}><svg aria-hidden="true"><use href="#i-${i}"/></svg>${t}</${k||'button'}>`,g=(i,t,h)=>q(i,t,`class="btn" href="#${h}"`,'a');
- ht('qa',(boss()?q('add','Nova hunt','class="p" data-q="nova"'):'')+q('eu',m?'Meu personagem':'Entrar com nick','data-q="eu"')+g('cls','O que usar na hunt','classes')+g('sem','Ver a semana','semana')+(F&&boss()?q('pt','Copiar link de convite','data-q="conv"'):g('pt',boss()?'Chamar gente':'Quem é da PT','membros'))+g('avi','Avisos com som','avisos')+q('cop','Copiar para o Discord','data-q="disc"'))}
+ ht('qa',(boss()?q('add','Nova hunt','class="p" data-q="nova"'):'')+q('eu',m?'Meu personagem':'Entrar com nick','data-q="eu"')+g('cls','O que usar na hunt','classes')+g('sem','Ver a semana','semana')+g('loot','Dividir loot','loot')+(F&&boss()?q('pt','Copiar link de convite','data-q="conv"'):g('pt',boss()?'Chamar gente':'Quem é da PT','membros'))+g('avi','Avisos com som','avisos')+q('cop','Copiar para o Discord','data-q="disc"'))}
+
+// ---------- quem está online no Tibia: o personagem principal ou outro do cadastro
+const noT=m=>[m.nick,...m.ch.map(c=>c.n)].find(onl)||'';
+function ligados(){const t=F&&gotM?F.visto():0;$('olp').hidden=!t;if(!t)return;
+ const T=Object.values(MR),a=T.map(m=>[m,noT(m)]).filter(x=>x[1]).sort((x,y)=>x[1].localeCompare(y[1]));
+ ht('olh',`Online no Tibia <span class="tag">${a.length} de ${T.length}</span>`);
+ ht('oll',(a.slice(0,8).map(([m,n])=>{const c=m.ch.find(x=>x.n===n)||{v:m.voc,l:m.lvl},l=n===m.nick?m.lvl:c.l;return `<div class="evr" style="--c:var(--${c.v})"><span class="of">${vi(c.v)}${OL}</span><span><b>${esc(n)}</b><span class="sm dim">${VOC[c.v]}${l?', level '+l:''}</span></span></div>`}).join('')||'<p class="dim">Ninguém da PT está online agora.</p>')+`${a.length>8?`<p class="sm dim">e mais ${a.length-8}</p>`:''}<p class="sm dim" style="margin-top:8px">Conferido ${ha(t)}.</p>`)}
 
 // ---------- quem subiu de level: uma mensagem para cada pessoa que abre o site e a lista na página inicial
 const ha=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<1?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.floor(m/60)} h`:m<2880?'ontem':`há ${Math.floor(m/1440)} dias`};
@@ -224,10 +233,83 @@ function cls(){const v=cv();
 // ---------- membros
 function membros(){const n=Date.now(),b=boss(),my=myId(),al=alto(),a=Object.values(MR).sort((x,y)=>CO.indexOf(x.cg)-CO.indexOf(y.cg)||x.nick.localeCompare(y.nick));
  ht('ml',a.map(m=>{const k=L.filter(c=>c.e>n&&m.r[c.id]?.s==='v').length;
-  return `<article class="mm pn" style="--c:var(--${m.voc})"><span class="of">${vi(m.voc)}</span><div><b>${esc(m.nick)}</b>${m.cg?` <span class="tag">${CG[m.cg]}</span>`:''}${m.id===my?' <span class="tag ok">Você</span>':''}<p class="sm dim">${VOC[m.voc]}, ${m.lvl?'level '+m.lvl:'<span class="hot">falta o level</span>'}</p>${m.lvl?`<p class="sm dim">Divide XP com ${xpLo(m.lvl)} a ${xpHi(m.lvl)}</p>`:''}${(e=>e?`<p class="sm xu">Subiu do ${e.de} para o ${e.a}, ${ha(e.t)}</p>`:'')(ups(n-7*D).find(e=>e.id===m.id))}<p class="sm">${k?'Confirmou '+pl(k,'hunt','hunts'):'Nenhuma hunt confirmada'}</p>${m.man?`<p class="sm dim">Colocado pelo líder.${al?' Só recebe cargo depois que entrar no site.':''}</p>`:''}</div>
+  return `<article class="mm pn" style="--c:var(--${m.voc})"><span class="of">${vi(m.voc)}${noT(m)?OL:''}</span><div><b>${esc(m.nick)}</b>${(o=>o?` <span class="tag onl">${OL}Online${o===m.nick?'':' com '+esc(o)}</span>`:'')(noT(m))}${m.cg?` <span class="tag">${CG[m.cg]}</span>`:''}${m.id===my?' <span class="tag ok">Você</span>':''}<p class="sm dim">${VOC[m.voc]}, ${m.lvl?'level '+m.lvl:'<span class="hot">falta o level</span>'}</p>${m.lvl?`<p class="sm dim">Divide XP com ${xpLo(m.lvl)} a ${xpHi(m.lvl)}</p>`:''}${(e=>e?`<p class="sm xu">Subiu do ${e.de} para o ${e.a}, ${ha(e.t)}</p>`:'')(ups(n-7*D).find(e=>e.id===m.id))}<p class="sm">${k?'Confirmou '+pl(k,'hunt','hunts'):'Nenhuma hunt confirmada'}</p>${m.man?`<p class="sm dim">Colocado pelo líder.${al?' Só recebe cargo depois que entrar no site.':''}</p>`:''}</div>
   ${b&&m.man?`<form class="r fl_" data-fl="${esc(m.id)}"><input type="number" min="1" max="9999" inputmode="numeric" value="${m.lvl||''}" placeholder="Level" aria-label="Level de ${esc(m.nick)}"><button>Salvar level</button></form>`:''}
   ${m.id===my?'<div class="r"><button data-me="1">Trocar nick, vocação ou level</button></div>':m.own?'':`${al&&!m.man&&(own||m.cg!=='vice')?`<label class="crg">Cargo<select data-cg="${esc(m.id)}">${(own?['','adm','vice']:['','adm']).map(k=>`<option value="${k}" ${k===m.cg?'selected':''}>${CG[k]}</option>`).join('')}</select></label>`:''}${al&&(own||m.cg!=='vice')||b&&m.man?`<div class="r">${F&&!m.man?`<button data-zp="${esc(m.id)}">Zerar PIN</button>`:''}<button data-mx="${esc(m.id)}">Remover</button></div>`:''}`}</article>`}).join('')||`<p class="dim">${gotM?'Ninguém entrou ainda.':esc(fail||'Carregando…')}</p>`);
  $('iv').hidden=!b;$('atl').hidden=!(F&&b&&a.length);$('lvi').hidden=!F;$('cgx').hidden=!b;if($('ivt'))$('ivt').hidden=!al;if(F&&b)ht('ivl',`<span class="dim" style="overflow-wrap:anywhere">${esc(F.link())}</span>`)}
+
+// ---------- divisor de loot: lê o texto que o Party Hunt copia e diz quem paga quem
+// a conta é a mesma do TibiaMaps: o balance total dividido igual, sem quebrar gp, e na ordem em que o jogo lista as pessoas
+const gp=n=>n.toLocaleString('pt-BR'),LK_=/(session data|session|loot type|loot|supplies|balance|damage|healing)\s*:/gi;
+function leL(t){t=String(t||'').slice(0,2e4).replace(/[`*>|]/g,' ').replace(/\s+/g,' ').trim();
+ const x={t,solo:/xp gain|killed monsters|looted items/i.test(t),quando:'',tipo:''};let g=[],b=null,nome='',k='',i=0,m;
+ // cada pedaço é o valor de um campo; o que sobra depois do número é o nick da próxima pessoa
+ const usa=v=>{if(!k){nome=v;return}
+  if(k==='session data'){if(g.some(q=>q.n))x.duas=true;g=[];b=null;nome='';x.quando=v;return}
+  if(k==='session'||k==='loot type'){if(k!=='session')x.tipo=v;nome='';return}
+  if(k==='loot')g.push(b={n:nome});nome='';const r=/^(-?\d[\d.,]*)\s*(.*)$/.exec(v);if(!b||!r)return;b[k]=+r[1].replace(/[.,]/g,'');nome=r[2]};
+ LK_.lastIndex=0;while(m=LK_.exec(t)){usa(t.slice(i,m.index).trim());k=m[1].toLowerCase();i=LK_.lastIndex}usa(t.slice(i).trim());
+ const u=new Map();for(const q of g){const n=nk(q.n.replace(/\(leader\)/i,''));if(!n||q.loot===undefined||q.supplies===undefined)continue;
+  const s=q.loot-q.supplies;u.set(n.toLowerCase(),{n,ld:/\(leader\)/i.test(q.n),lo:q.loot,su:q.supplies,b:q.balance??s,ruim:q.balance!==undefined&&q.balance!==s,d:q.damage||0,h:q.healing||0})}
+ x.p=[...u.values()];const T=g.find(q=>!q.n&&q.loot!==undefined),so=c=>x.p.reduce((a,q)=>a+q[c],0);
+ x.falta=!!T&&(so('lo')!==T.loot||T.supplies!==undefined&&so('su')!==T.supplies);
+ const w=/(\d{4})-(\d\d)-(\d\d), (\d\d):(\d\d)(?::\d\d)? to (?:(\d{4})-(\d\d)-(\d\d), )?(\d\d):(\d\d)/.exec(x.quando);
+ if(w){const[,a,c,d,e,f,A,C,D_,E,G]=w;x.s=new Date(a,c-1,d,e,f).getTime();x.e=new Date(A||a,(C||c)-1,D_||d,E,G).getTime();if(!A&&x.e<x.s)x.e+=D}
+ return x}
+function divL(p){const t=p.reduce((a,q)=>a+q.b,0),c=Math.floor(t/p.length),de=p.filter(q=>q.b>c).map(q=>[q.n,q.b-c]),pg=[];let i=0;
+ for(const q of p)for(let f=c-q.b;f>0;){const d=de[i],v=Math.min(f,d[1]);pg.push({de:d[0],pa:q.n,v});f-=v;d[1]-=v;if(!d[1])i++}
+ return{t,c,pg}}
+// a hunt do site em que essa sessão aconteceu: mesmo horário e pelo menos metade das pessoas
+const huntL=x=>x.s&&L.find(c=>Math.min(c.e,x.e)-Math.max(c.s,x.s)>(x.e-x.s)/2&&x.p.filter(q=>Object.values(MR).some(m=>m.r[c.id]?.s==='v'&&m.r[c.id].n.toLowerCase()===q.n.toLowerCase())).length*2>=x.p.length);
+const vocL=n=>{n=n.toLowerCase();for(const m of Object.values(MR)){if(m.nick.toLowerCase()===n)return m.voc;const c=m.ch.find(c=>c.n.toLowerCase()===n);if(c)return c.v}return ''};
+let tL='',foraL=new Set(),copL=new Set(),contaL=null;
+try{const o=JSON.parse(localStorage.getItem('claims-loot')||'{}');tL=String(o.t||'');foraL=new Set(Array.isArray(o.f)?o.f:[])}catch{}
+const guardaL=()=>{try{tL?localStorage.setItem('claims-loot',JSON.stringify({t:tL.slice(0,2e4),f:[...foraL]})):localStorage.removeItem('claims-loot')}catch{}};
+const LEX=`Session data: From 2026-12-20, 20:00:00 to 2026-12-20, 23:12:00
+Session: 03:12h
+Loot Type: Leader
+Loot: 9,876,543
+Supplies: 3,210,987
+Balance: 6,665,556
+Knight Exemplo (Leader)
+	Loot: 7,641,976
+	Supplies: 1,409,753
+	Balance: 6,232,223
+	Damage: 7,000,222
+	Healing: 1,000,333
+Sorcerer Exemplo
+	Loot: 1,234,567
+	Supplies: 901,234
+	Balance: 333,333
+	Damage: 9,000,111
+	Healing: 1,000
+Druid Exemplo
+	Loot: 1,000,000
+	Supplies: 900,000
+	Balance: 100,000
+	Damage: 5,000,333
+	Healing: 4,000,444`;
+function loot(){const x=leL(tL),p=x.p.filter(q=>!foraL.has(q.n.toLowerCase())),sm=n=>`<p class="hot">${n}</p>`;const z=p.length>1?divL(p):null;contaL=z&&{x,...z};$('lli').hidden=!tL;$('ltx').classList.toggle('c',!!z);
+ if(!tL.trim()){$('lst').textContent='';return ht('lrs',`<h3>Como copiar no Tibia</h3><div class="mw" aria-hidden="true"><b>Party Hunt<i>≡</i></b><span>Session:<i>03:12h</i></span><span>Loot Type:<i>Leader</i></span><span>Loot:<i>9,876,543</i></span><span>Supplies:<i>3,210,987</i></span><span>Balance:<i>6,665,556</i></span><div><span>Reset Data of Last Session</span><b>Copy To Clipboard</b></div></div><ol><li>No jogo, abra a janela <b>Party Hunt</b>.</li><li>Clique no menu do topo dela e escolha <b>Copy To Clipboard</b>.</li><li>Cole o texto aqui. O site diz na hora quem paga quem.</li></ol>`)}
+ if(x.p.length<2){$('lst').textContent='';return ht('lrs',sm(x.solo?'Esse texto é do Hunt Analyser de uma pessoa só. Copie o da janela Party Hunt.':x.p.length?`Só achei uma pessoa no texto (${esc(x.p[0].n)}). Copie de novo o Party Hunt inteiro.`:'Não reconheci esse texto. Ele começa com "Session data" e traz Loot, Supplies e Balance de cada pessoa.')+'<p class="dim sm" style="margin-top:8px">No jogo: janela Party Hunt, menu do topo, Copy To Clipboard.</p>')}
+ const r=contaL,eu=new Set((m=>m?[m.nick,...m.ch.map(c=>c.n)]:[])(me()).map(n=>n.toLowerCase())),sd=x.p.reduce((a,q)=>a+q.d,0),sh=x.p.reduce((a,q)=>a+q.h,0),h=huntL(x),pc=(a,b)=>Math.round(a/b*100)+'%';
+ const cab=r?`<div class="ltt"><div class="${r.c<0?'mal':''}"><span>${r.c<0?'Cada um perde':'Cada um fica com'}</span><b>${gp(Math.abs(r.c))} gp</b></div><div><span>Balance total</span><b>${gp(r.t)} gp</b></div><div><span>Pessoas</span><b>${p.length}</b></div></div><p class="sm dim">Já com os supplies de cada um pagos.${x.s?` ${h?esc(h.hunt)+', ':''}${fmt(x.s,{day:'numeric',month:'long'})}, ${hm(x.s)} às ${hm(x.e)}.`:''}${x.tipo&&x.tipo.length<20?` Preços do Party Hunt (Loot Type: ${esc(x.tipo)}).`:''}</p>`:sm('Deixe pelo menos duas pessoas na divisão.');
+ const av=[x.duas?'O texto tem mais de uma hunt. Usei a última.':'',x.falta?'A soma das pessoas não bate com o total da sessão. Confira se o texto foi copiado inteiro.':'',...x.p.filter(q=>q.ruim).map(q=>`O Balance de ${esc(q.n)} não é o Loot menos os Supplies. Confira esse número.`)].filter(Boolean).map(sm).join('');
+ const pag=!r?'':r.pg.length?`<h3>Quem paga quem</h3><ul class="lpg">${r.pg.map((q,i)=>{const a=eu.has(q.de.toLowerCase()),b=eu.has(q.pa.toLowerCase()),v=vocL(q.de),c=copL.has(i);return `<li><button data-tr="${i}" class="${a?'eu':''}" title="Copiar o transfer para o NPC do banco"><span class="of" style="--c:var(--${v||'LV'})">${v?vi(v):ico('i-eu')}</span><span><span><b>${a?'Você':esc(q.de)}</b> paga <b class="din">${gp(q.v)} gp</b> para <b>${b?'você':esc(q.pa)}</b></span><code>transfer ${q.v} to ${esc(q.pa)}</code></span><span class="cpy ${c?'ok':''}">${c?okI+'Copiado':'Copiar'}</span></button></li>`}).join('')}</ul><p class="sm dim">Toque na linha para copiar. No banco do Tibia, diga hi, cole o transfer e confirme com yes.</p><div class="r"><button class="p" data-lt="tudo">Copiar tudo para o grupo</button></div>`:'<p>Ninguém precisa pagar nada: todo mundo já está com o mesmo balance.</p>';
+ ht('lrs',cab+av+pag+`<h3>Quem entra na divisão</h3><p class="sm dim">Desmarque quem não divide, por exemplo quem saiu no começo.</p><div class="lqm">${x.p.map(q=>{const v=vocL(q.n),k=q.n.toLowerCase();return `<label><input type="checkbox" data-lq="${esc(k)}" ${foraL.has(k)?'':'checked'}><span class="nq"><b${v?` style="color:var(--${v})"`:''}>${esc(q.n)}</b>${q.ld?' <span class="sm dim">líder</span>':''}${sd||sh?`<span class="sm dim">${[sd?'dano '+pc(q.d,sd):'',sh?'cura '+pc(q.h,sh):''].filter(Boolean).join(', ')}</span>`:''}</span><span>Loot<b>${gp(q.lo)}</b></span><span>Supplies<b>${gp(q.su)}</b></span><span>Balance<b class="${q.b<0?'hot':''}">${gp(q.b)}</b></span></label>`}).join('')}</div>`);
+ const s=r?`${r.c<0?'Cada um perde':'Cada um fica com'} ${gp(Math.abs(r.c))} gp. ${r.pg.length?pl(r.pg.length,'pagamento','pagamentos'):'Ninguém paga nada'}.`:'';if($('lst').textContent!==s)$('lst').textContent=s}
+function novoL(t,rola){if(t)hide();if(t!==tL){const a=leL(t).p.map(q=>q.n.toLowerCase());copL.clear();if(![...foraL].every(n=>a.includes(n)))foraL.clear()}tL=t;if($('ltx').value!==t)$('ltx').value=t;guardaL();loot();
+ if(rola&&contaL&&innerWidth<900)$('lrs').scrollIntoView({behavior:'smooth',block:'start'})}
+const copia=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok);return true}catch{toast('O navegador não deixou copiar.');return false}};
+// o texto que vai para o grupo: os transfers de cada pessoa, juntos
+const grupoL=()=>{const{x,c,pg}=contaL,h=huntL(x),g=new Map();for(const q of pg)g.set(q.de,[...(g.get(q.de)||[]),`transfer ${q.v} to ${q.pa}`]);
+ return `Loot${h?' de '+h.hunt:' da hunt'}${x.s?`, ${fmt(x.s,{day:'2-digit',month:'2-digit'})}, ${hm(x.s)} às ${hm(x.e)}`:''}\n${c<0?'Cada um perde':'Cada um fica com'} ${gp(Math.abs(c))} gp\n\n`+[...g].map(([n,a])=>n+' paga:\n'+a.join('\n')).join('\n\n')};
+async function botL(k){if(k==='ex')return novoL(LEX,1);
+ if(k==='limpa'){const o=tL,f=foraL;foraL=new Set();novoL('');$('ltx').focus();return toast('Texto apagado.',()=>{novoL(o);foraL=f;guardaL();loot()})}
+ if(k==='cola'){try{const t=await navigator.clipboard.readText();if(!t.trim())return toast('Não tem nada copiado. No jogo, use Copy To Clipboard no Party Hunt.');return novoL(t,1)}catch{$('ltx').focus();return toast('Clique no campo e cole com Ctrl+V.')}}
+ if(k==='tudo'&&contaL)copia(grupoL(),'Copiado. Cole no grupo da PT.')}
+$('ltx').value=tL;$('ltx').oninput=e=>novoL($('ltx').value,e.inputType==='insertFromPaste');
+document.addEventListener('change',e=>{const k=e.target.dataset?.lq;if(!k)return;e.target.checked?foraL.delete(k):foraL.add(k);copL.clear();guardaL();loot();document.querySelector(`[data-lq="${CSS.escape(k)}"]`)?.focus({preventScroll:true})});
 
 // ---------- avisos
 let ctx=null,sing=0,last=Date.now();
@@ -257,7 +339,7 @@ function avisos(){ht('ld','<span>Avisar antes:</span>'+[60,30,15,5].map(m=>`<but
  ht('aw','<span>Avisar de:</span>'+[['','Todas as hunts'],['*v','Só as que confirmei']].map(([k,t])=>`<button data-aw="${k}" aria-pressed="${k===(P.aw==='*v'?'*v':'')}">${t}</button>`).join(''));sBtn()}
 
 function head(){const m=me();ht('me',m?`<b style="color:var(--${m.voc});display:flex">${vi(m.voc)}</b><span>${esc(m.nick)}</span>`:'Entrar');$('me').className=m?'':'p';$('me').setAttribute('aria-label',m?`${m.nick}, ${VOC[m.voc]}. Trocar nick ou vocação`:'Entrar com nick e vocação');$('me2').hidden=!!m}
-function all(){lvr();head();rail();hero();list();agenda();evol();week();cls();membros();avisos();if(sid)rsh();
+function all(){lvr();head();rail();hero();list();agenda();ligados();evol();week();cls();membros();loot();avisos();if(sid)rsh();
  if(want&&L.some(c=>c.id===want)){const w=want;want=null;sheet(w)}}
 let mi_=-1;
 function tick(){const n=Date.now(),m=new Date(n).getMinutes();clock();check();subiu();
@@ -379,7 +461,7 @@ const v2=v=>v==='LV'?'vaga livre, qualquer classe':'vaga de '+VOC[v];
 function sheet(i){sid=i;$('pn').value=$('plv').value='';rsh();if(sid&&!$('sh').open){$('sh').showModal();$('sh').scrollTop=0}}
 function rsh(){const c=L.find(x=>x.id===sid);if(!c){sid='';if($('sh').open)$('sh').close();return}
  const n=Date.now(),old=c.e<=n,r=roster(c),m=me(),a=m?.r[c.id],x=clash(c),b=boss(),h=mob(c.hunt),v=a?.v||m?.voc||cv();
- const li=(p,t,bt)=>`<li style="--c:var(--${p.v})">${vi(p.v)}<span><b>${esc(p.n)}</b><small>${VOC[p.v]}, ${p.l?'level '+p.l:'<span class="hot">falta o level</span>'}${t||''}</small></span><span class="r">${bt||''}${b&&!old?`<button data-rm="${esc(p.id)}" aria-label="Tirar ${esc(p.n)} da PT">Tirar</button>`:''}</span></li>`;
+ const li=(p,t,bt)=>`<li style="--c:var(--${p.v})">${vi(p.v)}<span><b>${esc(p.n)}${!old&&onl(p.n)?`<span class="onx">${OL}online</span>`:''}</b><small>${VOC[p.v]}, ${p.l?'level '+p.l:'<span class="hot">falta o level</span>'}${t||''}</small></span><span class="r">${bt||''}${b&&!old?`<button data-rm="${esc(p.id)}" aria-label="Tirar ${esc(p.n)} da PT">Tirar</button>`:''}</span></li>`;
  $('sht').textContent=c.hunt;
  ht('sh1',`<div><p class="tm"><b>${cap(dl(c.s))}, <span style="white-space:nowrap">${hm(c.s)} às ${hm(c.e)}</span></b></p><p class="dim">${ssR(c)}, ${c.s<=n&&!old?'acontecendo agora':rel(c.s)}.${c.code?' Código '+esc(c.code)+'.':''}</p>${c.note?`<p style="margin-top:6px">${esc(c.note)}</p>`:''}${x&&!old?`<p class="hot" style="margin-top:6px">Bate com ${esc(x.hunt)}, ${hm(x.s)} às ${hm(x.e)}.</p>`:''}</div>
  ${old||RO?'':`<div>${ansB(c)}${m?`<div class="r sp" style="margin-top:8px"><span class="sm">${a?.s==='v'?'Você vai com':'Seu personagem:'} <b>${esc(a?.n||m.nick)}</b> (${VOC[a?.v||m.voc]}, level ${(a?lvA(m,a):m.lvl)||'?'})</span><button data-ch="1" style="font-size:14px;padding:0 12px">Trocar personagem</button></div>`:''}</div>`}
@@ -464,6 +546,8 @@ $('pv').onclick=()=>{wk--;week()};$('nx').onclick=()=>{wk++;week()};$('td').oncl
 addEventListener('pointerdown',()=>wake(),{once:true});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,c=L.find(x=>x.id===(d.o||d.e||d.x||d.d||d.lk||(d.np&&d.i)||sid));
  if(d.a)ans(d.i,d.a);
+ else if(d.lt)botL(d.lt);
+ else if(d.tr){const i=+d.tr,q=contaL?.pg[i];if(q&&await copia(`transfer ${q.v} to ${q.pa}`,`Copiado: transfer ${q.v} to ${q.pa}`)){copL.add(i);loot()}}
  else if(d.s)pick(d.s);
  else if(d.vw){P.vw=d.vw;keep();TC.clear();list()}
  else if(d.q==='nova')open_();
@@ -502,13 +586,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   try{await navigator.clipboard.writeText(`**${c.hunt}**${c.code?' ('+c.code+')':''}\n<t:${s}:F> até <t:${z}:t> (<t:${s}:R>)\nPT ${r.k}/${r.n}${g.length?': '+g.map(x=>`${VOC[x.p.v]} ${x.p.n}${x.p.l?' ('+x.p.l+')':''}`).join(', '):''}${r.full?'\nPT completa, hunt fechada.':c.fe?'\nHunt fechada.':r.miss.length?'\nFalta '+names(r.miss)+'. Quem vem?':''}${(x=>x&&!x.livre&&!r.full&&!c.fe?`\nDivide XP: level ${x.a} a ${x.b}`:'')(xpF(c,r))}`);toast('Copiado. Cole no Discord.')}catch{toast('O navegador não deixou copiar.')}}});
 
 // ---------- abas
-const TB=['hunts','semana','classes','membros','avisos'];
+const TB=['hunts','semana','classes','loot','membros','avisos'];
 function tab(){const h=TB.includes(location.hash.slice(1))?location.hash.slice(1):'hunts';TB.forEach(t=>$('v-'+t).hidden=t!==h);
  document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+h;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  if(TC.size){TC.clear();list()}if($('sh').open)$('sh').close();const y=$('hd').offsetHeight;if(scrollY>y)scrollTo(0,y);}
 addEventListener('hashchange',tab);tab();
 
 // ---------- começo
+if(F)F.mudou=all;
 (async()=>{const slow=setTimeout(()=>{if(!got){fail=F?'As hunts estão demorando para carregar. Confira a internet.':'As hunts estão demorando para carregar. Confira a internet ou entre na sua conta Claude.';all()}},10000);
  try{db=await window.claude?.use('db')}catch{}
  if(!db){clearTimeout(slow);fail='Entre na sua conta Claude para ver as hunts.';return all()}

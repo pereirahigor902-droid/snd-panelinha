@@ -62,11 +62,13 @@ async function freia(env, k, max, janela) {
 }
 const rede = async req => 'ip:' + (await sha('snd' + (req.headers.get('cf-connecting-ip') || '?'))).slice(0, 20);
 
+// quem da PT apareceu online na última leitura (n), quando ela foi feita (t) e há quanto tempo (ha)
+const ligados = s => { let o = {}; try { o = obj(JSON.parse(s || '{}')) } catch { } const t = +o.t || 0; return { t, ha: Math.max(0, Date.now() - t), n: Array.isArray(o.n) ? o.n : [] }; };
 // quem está pedindo: sessão (já entrou), convite (abriu pelo link) ou ninguém
 async function quem(req, env) {
   const tk = (req.headers.get('authorization') || '').replace(/^Bearer /, ''), cv = txt(req.headers.get('x-convite'), 20).toUpperCase();
-  const q = await env.DB.prepare("SELECT (SELECT v FROM meta WHERE k='v') v,(SELECT v FROM meta WHERE k='convite') c,(SELECT v FROM meta WHERE k='lider') l,(SELECT id FROM sessoes WHERE h=?) s").bind(/^[0-9a-f]{64}$/.test(tk) ? await sha(tk) : '').first();
-  return { v: +q.v, id: q.s || null, conv: q.c || '', vazio: !q.l, ok: !!q.s || (!!q.c && cv === q.c), errou: !!cv && !!q.c && cv !== q.c && !q.s };
+  const q = await env.DB.prepare("SELECT (SELECT v FROM meta WHERE k='v') v,(SELECT v FROM meta WHERE k='convite') c,(SELECT v FROM meta WHERE k='lider') l,(SELECT v FROM meta WHERE k='online') o,(SELECT id FROM sessoes WHERE h=?) s").bind(/^[0-9a-f]{64}$/.test(tk) ? await sha(tk) : '').first();
+  return { v: +q.v, on: ligados(q.o), id: q.s || null, conv: q.c || '', vazio: !q.l, ok: !!q.s || (!!q.c && cv === q.c), errou: !!cv && !!q.c && cv !== q.c && !q.s };
 }
 // cargos: ADM cuida das hunts; vice também cuida dos membros; líder faz tudo e dá os cargos
 const cargo = d => d?.own === true ? 'lider' : d?.cg === 'adm' ? 'adm' : d?.cg === 'vice' || d?.lead === true ? 'vice' : '';
@@ -80,8 +82,8 @@ const soChefe = x => { if (!x.chefe) throw new Erro(403, 'negado', 'Só o líder
 const soAlto = (x, alvo) => { if (!x.alto || (alvo && !x.lider && cargo(alvo) === 'vice') || cargo(alvo) === 'lider') throw new Erro(403, 'negado', cargo(alvo) === 'lider' ? 'O líder não pode ser mexido.' : x.alto ? 'Só o líder mexe em um vice.' : 'Só o líder ou um vice pode fazer isso.'); };
 
 async function tudo(env, id) {
-  const [a, b, c] = await env.DB.batch([env.DB.prepare("SELECT v FROM meta WHERE k='v'"), env.DB.prepare('SELECT p,d FROM docs'), env.DB.prepare("SELECT v FROM meta WHERE k='convite'")]);
-  const o = { v: +a.results[0].v, eu: null, docs: { claims: {}, members: {}, mobs: {} } };
+  const [a, b, c, l] = await env.DB.batch([env.DB.prepare("SELECT v FROM meta WHERE k='v'"), env.DB.prepare('SELECT p,d FROM docs'), env.DB.prepare("SELECT v FROM meta WHERE k='convite'"), env.DB.prepare("SELECT v FROM meta WHERE k='online'")]);
+  const o = { v: +a.results[0].v, eu: null, online: ligados(l.results[0]?.v), docs: { claims: {}, members: {}, mobs: {} } };
   for (const r of b.results) { const [t, k] = r.p.split('/'); if (o.docs[t]) o.docs[t][k] = JSON.parse(r.d); }
   const m = id && o.docs.members[id];
   if (m) { o.eu = id; if (cargo(m)) o.convite = c.results[0]?.v || ''; }
@@ -258,7 +260,7 @@ async function niveis(env, todosOs) {
   for (const x of q) {
     const [w, visto, lida, certo] = st[x.k], l = on[w]?.get(x.k);
     if (l) { st[x.k][1] = agora; vale(x, l); }
-    else if (todosOs || !w || on[w] && (agora - lida > 180 * MIN || certo > 0 && x.l > 0 && x.l !== certo || visto > lida - 15 * MIN && agora - lida > 4 * MIN)) pag.push(x);
+    else if (todosOs || !w || agora - lida > 1440 * MIN || on[w] && (agora - lida > 180 * MIN || certo > 0 && x.l > 0 && x.l !== certo || visto > lida - 15 * MIN && agora - lida > 4 * MIN)) pag.push(x);
   }
   if (pag.length > 20) pag.sort(() => Math.random() - .5).length = 20;
   for (let i = 0; i < pag.length; i += 6) await Promise.all(pag.slice(i, i + 6).map(async x => {
@@ -289,8 +291,13 @@ async function niveis(env, todosOs) {
     const t = JSON.stringify(d);
     if (t !== JSON.stringify(o.d) && (await env.DB.prepare('UPDATE docs SET d=?,u=u+1 WHERE p=? AND u=?').bind(t, 'members/' + id, o.u).run()).meta.changes) mudou = true;
   }
-  const t = JSON.stringify(st);
-  if (t !== JSON.stringify(antes)) await env.DB.prepare("INSERT INTO meta(k,v) VALUES('tibia',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(t).run();
+  // quem está online agora; se a lista de um mundo não veio, a última vista vale por 15 min
+  const lig = new Set();
+  for (const x of q) { const s = st[x.k], w = on[s[0]]; if (w?.has(x.k)) s[1] = agora; if (w ? w.has(x.k) : agora - s[1] < 15 * MIN) lig.add(x.k); }
+  const nota = (k, v) => env.DB.prepare('INSERT INTO meta(k,v) VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind(k, v), t = JSON.stringify(st), g = [];
+  if (t !== JSON.stringify(antes)) g.push(nota('tibia', t));
+  if (Object.values(on).some(Boolean)) g.push(nota('online', JSON.stringify({ t: agora, n: [...lig] })));
+  if (g.length) await env.DB.batch(g);
   if (mudou) await lote(env);
   return { n: q.length, ok, nao };
 }
@@ -327,7 +334,8 @@ async function api(req, env, url) {
   if (r === 'tudo' && req.method === 'GET') {
     if (w.vazio) return json({ v: 0, vazio: true, eu: null, docs: { claims: {}, members: {}, mobs: {} } });
     if (!w.ok) { if (w.errou) await freia(env, 'cv:' + await rede(req), 40, 9e5); throw new Erro(403, 'convite', w.errou ? 'Este convite não vale mais. Peça o link novo ao líder.' : 'Abra o site pelo link de convite da guild.'); }
-    if (url.searchParams.get('v') === String(w.v) && (url.searchParams.get('eu') || '') === (w.id || '')) return json(null, 204);
+    // nada mudou nas hunts: manda só quem está online, e só se houve leitura nova (página aberta antes desta versão não pede "on")
+    if (url.searchParams.get('v') === String(w.v) && (url.searchParams.get('eu') || '') === (w.id || '')) { const on = url.searchParams.get('on'); return on === null || on === String(w.on.t) ? json(null, 204) : json({ online: w.on }); }
     return json(await tudo(env, w.id));
   }
   if (r === 'foto') return foto(req, env, w, url);
@@ -408,7 +416,7 @@ const saida = {
       return /limit/i.test(e?.message || '') ? json({ erro: 'limite', msg: 'O limite grátis de hoje acabou. O site volta sozinho às 21h.' }, 503) : json({ erro: 'servidor', msg: 'Não deu para salvar agora. Tente de novo em alguns segundos.' }, 500);
     }
   },
-  // de 5 em 5 minutos os levels se atualizam sozinhos
+  // de 5 em 5 minutos: levels e quem está online
   async scheduled(ev, env) { await abre(env); await niveis(env); }
 };
 export { saida as default };

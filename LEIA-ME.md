@@ -1,6 +1,7 @@
 # PT SND (Panelinha)
 
 Site da guild para marcar hunts, escolher quantas pessoas vão, confirmar presença e receber aviso com som.
+De 5 em 5 minutos ele lê no Tibia (API pública TibiaData) o level de cada um e quem está online. A aba Loot divide o loot a partir do texto do Party Hunt.
 Roda de graça no Cloudflare: um Worker entrega as páginas e o banco D1 guarda hunts, membros e presença.
 
 - `site/`: as páginas, os estilos e as imagens

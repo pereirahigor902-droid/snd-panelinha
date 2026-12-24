@@ -15,13 +15,16 @@ async function api(rota,m,b,cru){let r;
  throw Object.assign(new Error(d.msg||'Não deu certo agora. Tente de novo em alguns segundos.'),{code:d.erro||'servidor'})}
 const esquece=()=>{tk='';guarda(LC,'');F.eu=null;V=-1};
 const foto=c=>({docs:Object.keys(D[c]).sort().map(id=>({id,exists:true,data:()=>D[c][id]})),metadata:{fromCache:false}});
+// quem está online no Tibia: vale por 16 minutos depois da leitura (o servidor lê a cada 5)
+let ol={t:0,em:0,n:new Set()};
+function liga(o){if(!o||o.t<ol.t)return;ol={t:o.t,em:Date.now()-o.ha,n:new Set(o.n)};if(pronto)F.mudou?.()}
 // aplica o que veio do servidor; resposta atrasada é ignorada
-function recebe(t){if(!t||(!t.vazio&&t.v<V))return;V=t.v;F.vazio=!!t.vazio;F.convite=t.convite||'';const outro=F.eu!==(t.eu||null);F.eu=t.eu||null;if(tk&&!t.eu&&!t.vazio){tk='';guarda(LC,'')}
+function recebe(t){liga(t?.online);if(!t||!('v'in t)||(!t.vazio&&t.v<V))return;V=t.v;F.vazio=!!t.vazio;F.convite=t.convite||'';const outro=F.eu!==(t.eu||null);F.eu=t.eu||null;if(tk&&!t.eu&&!t.vazio){tk='';guarda(LC,'')}
  const mud=Object.keys(S).filter(c=>{const j=JSON.stringify(t.docs[c]);if(pronto&&j===J[c]&&!(outro&&c==='members'))return false;J[c]=j;D[c]=t.docs[c];return true});
  pronto=true;abriu();porta(false);mud.forEach(c=>S[c].forEach(f=>f(foto(c))))}
 // a cada 5 s com a pessoa mexendo, 15 s com a página parada, 1 min com a página escondida
 async function olha(){clearTimeout(tm);busca=Date.now();
- try{recebe(await api('tudo?v='+V+'&eu='+(F.eu||'')));falhas=0}
+ try{recebe(await api('tudo?v='+V+'&eu='+(F.eu||'')+'&on='+ol.t));falhas=0}
  catch(e){falhas++;if(e.code==='convite')porta(true,e.message);if(!pronto)E.forEach(f=>f(e))}
  tm=setTimeout(olha,(document.hidden?6e4:Date.now()-ult<12e4?5e3:15e3)*Math.min(8,2**falhas))}
 for(const e of['pointerdown','keydown','wheel','touchmove'])addEventListener(e,()=>{ult=Date.now();if(ult-busca>6e3&&!falhas)olha()},{passive:true}); // voltou a mexer: busca na hora
@@ -47,6 +50,8 @@ const F=window.SND={eu:null,vazio:false,convite:'',
  sair(){api('sair','POST',{}).catch(()=>{});esquece();setTimeout(olha,300)},
  pin:p=>api('pin','POST',{pin:p}),
  nick:n=>api('nick?n='+encodeURIComponent(n)),
+ visto:()=>ol.t&&Date.now()-ol.em<96e4?ol.em:0,
+ online:n=>!!F.visto()&&ol.n.has(n.toLowerCase()),
  niveis:async()=>{const r=await api('niveis','POST',{});recebe(r);return r},
  zerar:async id=>recebe(await api('zerar','POST',{id})),
  novoConvite:async()=>{recebe(await api('convite','POST',{}));guarda(LI,cv=F.convite)},
