@@ -90,7 +90,7 @@ const mobs=m=>[...new Set([...m.fl.flatMap(f=>Object.keys(f.m)),...(m.mb||[])])]
 const key=n=>n.toLowerCase().replace(/[^a-z]/g,''),img=n=>{const k=key(n),i=IM[k];return /^[\w-]{8,64}$/.test(i||'')?(F?'/foto/':'/_blob/')+i:F?.fotos.includes(k)?`img/mobs/${k}.gif`:''};
 const ico=v=>`<svg class="ic" aria-hidden="true"><use href="#${v}"/></svg>`;
 // ---------- outfit de cada personagem, como no jogo (só no site com servidor). O Tibia não mostra o outfit fora do jogo: a própria pessoa ou o líder escolhe
-const OT=(()=>{const R=window.ROUPAS;if(!F||!R)return null;const z={},o=R.o.split(';').map(s=>{const[n,...g]=s.split('|'),[m,f]=g.map(x=>{const[i,a,b,l]=x.split(',').map(Number);z[i]={n,k:64/l,a,b};return i});return{n,m,f}}),m=R.m.split(';').map(s=>{const[n,i]=s.split('|');return{n,i:+i}});return{o,m,z,mn:new Map(m.map(x=>[x.i,x.n]))}})();
+const OT=(()=>{const R=window.ROUPAS;if(!F||!R)return null;const A='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_.',cx=s=>[...s].map(c=>A.indexOf(c)),z={},o=R.o.split(';').map(s=>{const[n,...g]=s.split('|'),[m,f]=g.map(x=>{const[i,a,b,l,q]=x.split(',');z[i]={n,k:64/l,a:+a,b:+b,q:cx(q)};return +i});return{n,m,f}}),m=R.m.split(';').map(s=>{const[n,i,q]=s.split('|');return{n,i:+i,q:cx(q)}});return{o,m,z,mn:new Map(m.map(x=>[x.i,x.n])),mq:new Map(m.map(x=>[x.i,x.q]))}})();
 const rN=(v,a,b)=>Math.min(b,Math.max(a,Math.floor(+v)||0)),rLe=o=>{const i=rN(o?.i,0,65535);return OT&&i?{i,a:rN(o.a,0,3),c:[0,1,2,3].map(k=>rN(o.c?.[k],0,132)),m:rN(o.m,0,65535)}:null};
 // outfit ou montaria mais novos que a lista do site aparecem pelo número, sem aproximar
 const rZ=i=>OT.z[i]||{n:'Outfit nº '+i,k:1,a:64,b:64},rMt=i=>OT.mn.get(i)||'montaria nº '+i;
@@ -98,8 +98,9 @@ const ofN=n=>{const k=n.toLowerCase();for(const m of Object.values(MR))if(m.of[k
 // quem pinta com as cores da pessoa é um gerador de fora, em dois endereços; se os dois falharem, vale a foto oficial, nas cores de fábrica
 const OH=['https://outfit-images.ots.me/latest/','https://outfit-images-oracle.ots.me/latest/'];let ohi=0;
 const rOf=(i,a)=>`https://static.tibia.com/images/charactertrade/outfits/${i}_${a}.gif`,rU=o=>ohi<OH.length?`${OH[ohi]}animoutfit.php?id=${o.i}&addons=${o.a}&head=${o.c[0]}&body=${o.c[1]}&legs=${o.c[2]}&feet=${o.c[3]}&mount=${o.m}&direction=3`:rOf(o.i,o.a);
-// aproxima o desenho, que ocupa só um canto da foto; montado, ele já enche a foto
-const rS=o=>{const z=rZ(o.i);return o.m&&ohi<OH.length?'':`transform:translate(${((50-z.a/1.28)*z.k).toFixed(1)}%,${((50-z.b/1.28)*z.k).toFixed(1)}%) scale(${z.k.toFixed(3)})`};
+// aproxima o desenho, que ocupa só um canto da foto; montado, o quadro é o do outfit junto com o da montaria
+const rS=o=>{const z=rZ(o.i);let{k,a,b}=z;if(o.m&&ohi<OH.length){const q=OT.mq.get(o.m),c=z.q;if(!q||!c)return'';const l=Math.min(q[0],c[0]),t=Math.min(q[1],c[1]),r=Math.max(q[2],c[2]),d=Math.max(q[3],c[3]);k=64/Math.min(64,Math.max(r-l,d-t)+2);a=l+r;b=t+d}
+ return `transform:translate(${((50-a/1.28)*k).toFixed(1)}%,${((50-b/1.28)*k).toFixed(1)}%) scale(${k.toFixed(3)})`};
 const rI=(o,v)=>`<span class="ic rp"><img src="${esc(rU(o))}" alt="" data-ro="${esc(JSON.stringify(o))}" data-cl="${v}" style="${rS(o)}"></span>`;
 function rE(e){const o=rLe(JSON.parse(e.dataset.ro)),i=OH.findIndex(h=>e.src.startsWith(h));if(i<0||!o)return void(e.dataset.cl?e.parentNode.outerHTML=vi(e.dataset.cl):e.classList.remove('ca'));if(i===ohi)ohi++;$('rdw').hidden=ohi<OH.length;e.style.cssText=rS(o);e.src=rU(o)}
 // o outfit da pessoa (n = nick) ou o da classe; sem foto, o símbolo da classe
