@@ -13,6 +13,7 @@ O primeiro a entrar no site novo vira o líder. Depois disso, só entra quem tem
 Hunts, nicks e PINs ficam só no banco do Cloudflare, nunca neste repositório.
 
 Tibia é marca da CipSoft GmbH. Este é um site de fã, sem ligação com a CipSoft.
+As fotos dos mobs e dos itens são mostradas direto do servidor oficial (static.tibia.com), sem cópia aqui. Se uma faltar, entra um desenho próprio do site.
 
 ## Trocar a versão do site
 1. Suba as mudanças para o GitHub e copie o código do commit (40 letras e números).

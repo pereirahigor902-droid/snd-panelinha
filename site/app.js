@@ -108,8 +108,9 @@ const ansB=(c,r=roster(c))=>{if(RO)return '';const m=me(),o=m?.r[c.id],s=o?.s,go
 const ldB=(c,r=roster(c))=>!boss()||c.e<=Date.now()?'':`<div class="lb"><div class="stp" role="group" aria-label="Quantas pessoas em ${esc(c.hunt)}"><button data-np="-1" data-i="${esc(c.id)}" aria-label="Menos uma pessoa">−</button><span><b>${r.n}</b> ${r.n===1?'pessoa':'pessoas'}</span><button data-np="1" data-i="${esc(c.id)}" aria-label="Mais uma pessoa">+</button></div>${c.fe?`<button data-lk="${esc(c.id)}"><svg class="ic" aria-hidden="true"><use href="#ul"/></svg>Reabrir hunt</button>`:r.full?'<span class="sm dim">Completou e fechou</span>':`<button data-lk="${esc(c.id)}">${lock}Fechar hunt</button>`}</div>`;
 const emb=n=>{const w=n.replace(/[^\p{L}\d ]/gu,' ').split(' ').filter(x=>x&&!/^(de|do|da|e|of|the|and)$/i.test(x)),i=(w.length>1?w[0][0]+w[1][0]:n.slice(0,2)).toUpperCase(),h=[...n].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);return `<svg viewBox="0 0 30 30" role="img" aria-label="${esc(n)}"><path d="M0 0H30V30H0Z" fill="hsl(${h} 45% 24%)"/><path d="M0 30L30 0V30Z" fill="hsl(${h} 55% 31%)"/><text x="15" y="20" text-anchor="middle" font-size="13.500" font-weight="700" font-family="Chakra Petch,Inter,sans-serif" fill="#fff">${esc(i)}</text></svg>`};
 const sym=n=>!SYM[n]?emb(n):`<svg viewBox="-3 -3 30 30" role="img" aria-label="${esc(n)}"><path d="M-3-3H27V27H-3Z" fill="${SYM[n][0]}"/>${SYM[n][1]}</svg>`;
-const inner=n=>img(n)?`<img src="${img(n)}" alt="${esc(n)}" data-n="${esc(n)}">`:sym(n);
-const thumbs=m=>`<div class="ph">${mobs(m).map(n=>`<span class="pic s" title="${esc(n)}">${inner(n)}</span>`).join('')}</div>`;
+const OFI='https://static.tibia.com/images/',RUIM=new Set(),MBS=new Set([...Object.keys(MOBS),...[...HUNTS,...CAT].flatMap(m=>m.mb||[])]),ofi=u=>SRV&&!RUIM.has(OFI+u)?OFI+u:'';
+const inner=n=>{const f=img(n)||(MBS.has(n)?ofi(`library/${key(n)}.gif`):'');return f?`<img src="${f}" alt="${esc(n)}" data-n="${esc(n)}"${f.startsWith(OFI)?' loading="lazy"':''}>`:sym(n)};
+const thumbs=m=>`<div class="ph">${mobs(m).slice(0,7).map(n=>`<span class="pic s" title="${esc(n)}">${inner(n)}</span>`).join('')}</div>`;
 const els=a=>`<span class="dl" style="display:inline-flex">${a.map(e=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]}</span>`).join('')}</span>`;
 // amplia o desenho dentro da foto, tirando a sobra transparente
 const FT={};
@@ -118,7 +119,7 @@ function fit(i){const u=i.src;if(!FT[u]){let t='none';try{const w=i.naturalWidth
  if(e>a){const m=Math.max(w,h),k=Math.min(2,.92/Math.max((e-a)/m,(f-b)/m)),cx=.5+((a+e)/2-w/2)/m,cy=.5+((b+f)/2-h/2)/m;t=`translate(${(.5-cx)*k*100}%,${(.5-cy)*k*100}%) scale(${k})`}}catch{}FT[u]=t}
  i.style.transform=FT[u]}
 document.addEventListener('load',e=>{const d=e.target.dataset;if(d?.n||d?.v||d?.it)fit(e.target)},true);
-document.addEventListener('error',e=>{const n=e.target.dataset?.n;if(n)e.target.outerHTML=sym(n);else if(e.target.dataset?.it)e.target.outerHTML=itD(itm(e.target.dataset.it));else if(nv(e.target.dataset?.v))e.target.outerHTML=ico(e.target.dataset.v)},true);
+document.addEventListener('error',e=>{const n=e.target.dataset?.n;if(e.target.src?.startsWith?.(OFI))RUIM.add(e.target.src);if(n)e.target.outerHTML=sym(n);else if(e.target.dataset?.it)e.target.outerHTML=itD(itm(e.target.dataset.it));else if(nv(e.target.dataset?.v))e.target.outerHTML=ico(e.target.dataset.v)},true);
 
 // ---------- destaque: a faixa com todas as hunts e a escolhida em tamanho grande
 let hc=null,sel='';
@@ -214,9 +215,10 @@ function week(){const n=Date.now(),st=addD(iso(lastSS(n)),wk*7);
 
 // ---------- guia da hunt: elemento, dano e o que levar, classe por classe. O que o líder escolheu vale mais que o do site
 const IT=Object.fromEntries(ITENS.map(i=>[norm(i.n),i])),itm=n=>IT[norm(n)]||{n,c:'outro',p:{},l:0,s:'',q:'',w:''};
-const itD=i=>`<svg viewBox="0 0 32 32" aria-hidden="true">${DI[i.c](i)}</svg>`,itI=i=>img(i.n)?`<img src="${img(i.n)}" alt="" data-it="${esc(i.n)}">`:itD(i);
+const itD=i=>`<svg viewBox="0 0 32 32" aria-hidden="true">${DI[i.c](i)}</svg>`,itI=i=>{const f=img(i.n)||(i.id?ofi(`charactertrade/objects/${i.id}.gif`):'');return f?`<img src="${f}" alt="" data-it="${esc(i.n)}"${f.startsWith(OFI)?' loading="lazy"':''}>`:itD(i)};
 const elN=e=>ELEM[e][0].toLowerCase(),prT=i=>{const a=Object.entries(i.p);return a.length===7&&a.every(x=>x[1]===a[0][1])?`tudo ${a[0][1]}%`:a.map(([e,x])=>`${elN(e)} ${x>0?'':'−'}${Math.abs(x)}%`).join(', ')};
 // ordem que o líder marcou vira peso para a conta; sem os números medidos, o site não mostra porcentagem
+const temE=m=>!!m&&m.fl.some(f=>Object.keys(f.k).length);
 const temD=m=>!!(m&&(m.df?.length||m.fl.some(f=>f.df)));
 const PES=[[100],[62,38],[50,30,20],[42,27,18,13],[38,25,17,12,8]];
 function gia(h,v,f){const m=mob(h),u=GU[gk(h)]?.k?.[v]||{},b=f?.k?.[v],eu=me(),lv=eu?.voc===v&&eu.lvl||999,ap=!!u.d?.length,d=ap?Object.fromEntries(u.d.map((e,i)=>[e,PES[u.d.length-1][i]])):temD(m)?dfs(m,f||m.fl[0],v)[0]?.v:null,au=!Array.isArray(u.i),est=!ap&&!!f?.sem;
@@ -229,7 +231,7 @@ const um_=g=>g.au&&['colar','anel'].some(c=>g.i.map(itm).filter(i=>i.c===c&&!i.a
 const mini=(n,k='')=>{const i=itm(n);return `<span class="ii ${k}" title="${esc(i.n)}">${itI(i)}</span>`};
 const danoT=g=>{const a=Object.entries(g.d||{}).sort((x,y)=>y[1]-x[1]).filter(x=>x[1]>=4);return a.length?`<span class="dl">${a.map(([e,x])=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]}${g.ap||g.est?'':` ${x}%`}</span>`).join('')}</span>`:''};
 const cvs=(v,at)=>`<div class="cvs" role="group" aria-label="Classe">${VK.map(k=>`<button type="button" ${at}="${k}" aria-pressed="${k===v}" title="${VOC[k]}" aria-label="${VOC[k]}">${vi(k)}</button>`).join('')}</div>`;
-const gBt=(h,k='')=>SRV&&boss()?`<button type="button" ${k} data-gd="${esc(h)}">${mob(h)?'Ajustar o guia':'Montar o guia'}</button>`:'';
+const gBt=(h,k='')=>SRV&&boss()?`<button type="button" ${k} data-gd="${esc(h)}">${temE(mob(h))||GU[gk(h)]?'Ajustar o guia':'Montar o guia'}</button>`:'';
 let gv='';
 function guiaB(h,o){const m=mob(h),v=gv||o||me()?.voc||cv()||'EK';
  if(!m)return SRV&&boss()?`<div class="pn gu"><h3>O que usar</h3><p class="dim">Esta hunt ainda não tem guia. Marque o elemento de cada classe, o que mais dá dano e o que levar, e a PT toda vê aqui.</p><div class="r">${gBt(h,'class="p"')}</div></div>`:'';
@@ -265,10 +267,10 @@ function cls(){const v=cv();
   return `<div class="mb">${pc}<div><b style="font-size:18px">${n}</b><p class="sm dim">${b.hp.toLocaleString('pt-BR')} HP, ${b.xp.toLocaleString('pt-BR')} XP</p>${b.v?`<p class="sm hot">Devolve ${ELEM[b.v][0].toLowerCase()}</p>`:''}<div class="r"><a class="lkk sm" href="https://www.tibiawiki.com.br/wiki/${n.replace(/ /g,'_')}" target="_blank" rel="noopener">Ver na TibiaWiki BR</a>${up&&IM[key(n)]?`<button data-z="${esc(n)}" style="min-height:36px;padding:0 10px;font-size:14px">Tirar foto</button>`:''}</div></div>
   <div class="mt">${ORD.map((e,j)=>`<span class="${b.v===e||!b.r[j]?'z':b.r[j]>100?'g':b.r[j]<=60?'d':''}">${ELEM[e][0]}<b>${b.r[j]}</b></span>`).join('')}</div></div>`}).join('')}</article>`).join(''));
  $('many').hidden=$('mh').hidden=$('ou').hidden=$('itf').hidden=!up;
- if(up){const pc=(n,i)=>`<label class="itp" title="Trocar a foto de ${esc(n)}"><span class="ii">${i}</span><span>${esc(n)}</span><input type="file" data-p="${esc(n)}" aria-label="Foto de ${esc(n)}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`,nm=use().flatMap(m=>(m.mb||[])).filter(n=>!MOBS[n]);
-  $('itn').textContent=`${ITENS.filter(i=>img(i.n)).length} de ${ITENS.length}`;// primeiro os que aparecem nas hunts marcadas
-  const us=new Set(use().flatMap(m=>m.fl.flatMap(f=>VK.flatMap(k=>gia(m.t,k,f).i)))),ps=a=>a.sort((x,y)=>FT_.indexOf(x.c)-FT_.indexOf(y.c)),A=ps([...us].map(itm)),B=ps(ITENS.filter(i=>!us.has(i.n))),gr=(t,a,x='')=>a.length?`<h3>${t}: ${a.filter(i=>img(i.n)).length} de ${a.length}</h3>`+x+a.map(i=>pc(i.n,itI(i))).join(''):'';
-  ht('itl',gr('Nas hunts marcadas',A,[...new Set(nm)].map(n=>pc(n,inner(n))).join(''))+gr('Os outros',B))}
+ if(up){const pc=(n,i,c='ii')=>`<label class="itp" title="Trocar a foto de ${esc(n)}"><span class="${c}">${i}</span><span>${esc(n)}</span><input type="file" data-p="${esc(n)}" aria-label="Foto de ${esc(n)}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`,nm=use().flatMap(m=>(m.mb||[])).filter(n=>!MOBS[n]);
+  $('itn').textContent=SRV?`${ITENS.length}) e dos mobs (${MBS.size}`:`${ITENS.filter(i=>img(i.n)).length} de ${ITENS.length}`;if(SRV)$('itx').textContent='As fotos vêm do site oficial do Tibia. Para trocar alguma, toque nela. Para enviar várias, use o botão Enviar várias fotos e deixe cada arquivo com o nome, como Prismatic Ring.gif.';// primeiro os que aparecem nas hunts marcadas
+  const us=new Set(use().flatMap(m=>m.fl.flatMap(f=>VK.flatMap(k=>gia(m.t,k,f).i)))),ps=a=>a.sort((x,y)=>FT_.indexOf(x.c)-FT_.indexOf(y.c)),A=ps([...us].map(itm)),B=ps(ITENS.filter(i=>!us.has(i.n))),gr=(t,a,x='')=>a.length?`<h3>${t}${SRV?'':`: ${a.filter(i=>img(i.n)).length} de ${a.length}`}</h3>`+x+a.map(i=>pc(i.n,itI(i))).join(''):'';
+  ht('itl',gr('Nas hunts marcadas',A,SRV?'':[...new Set(nm)].map(n=>pc(n,inner(n))).join(''))+gr('Os outros',B)+(SRV?`<h3>Mobs das hunts da lista</h3>`+[...MBS].map(n=>pc(n,inner(n),'pic')).join(''):''))}
  ht('oul',up?VK.map(v=>`<label class="sl on" style="--c:var(--${v})"><span class="of">${vi(v)}</span><span class="nm">${VOC[v]}</span><input type="file" data-p="${VOC[v]}" aria-label="Outfit de ${VOC[v]}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`).join(''):'')}
 
 // ---------- membros
@@ -533,7 +535,7 @@ const FI=['hunt','code','day','mode','sa','sb','ca','cb','st','note'];
 let hlA=false;
 const nomesH=()=>{const s=new Map(),add=(n,k)=>{const x=norm(n);if(n&&!s.has(x))s.set(x,[n,k])};[...L].sort((a,b)=>b.s-a.s).forEach(c=>add(c.hunt,'Vocês já marcaram'));Object.values(GU).forEach(g=>add(g.n,'Criada por vocês'));NOMES.forEach(n=>add(n,''));return [...s.values()]};
 function hl_(){const v=$('hunt').value.trim(),q=norm(v),all=nomesH(),ig=all.some(x=>norm(x[0])===q),a=!q?all:all.filter(x=>norm(x[0]).includes(q)||norm(mob(x[0])?.mb?.join(' ')||'').includes(q)||mob(x[0])&&mobs(mob(x[0])).some(n=>norm(n).includes(q)));
- $('hl').hidden=!hlA;if(hlA)ht('hl',a.map(([n,k])=>{const m=mob(n);return `<button type="button" data-hn="${esc(n)}" aria-pressed="${norm(n)===q}">${cover(n,'s')}<span><b>${esc(n)}</b><small>${[k,m?.lv?`level ${m.lv}+`:'',m?.c].filter(Boolean).join(', ')||(m?'':'Sem guia ainda')}</small></span>${m?(ok=>`<i class="${ok?'ok':''}">${ok?'Guia completo':'Elementos'}</i>`)(temD(m)||GU[gk(n)]):''}</button>`}).join('')+(q&&!ig?`<button type="button" data-hn="${esc(v)}" class="nova">${cover(v,'s')}<span><b>Usar "${esc(v)}"</b><small>Hunt fora da lista: você monta o guia</small></span></button>`:''));hsum()}
+ $('hl').hidden=!hlA;if(hlA)ht('hl',a.map(([n,k])=>{const m=mob(n);return `<button type="button" data-hn="${esc(n)}" aria-pressed="${norm(n)===q}">${cover(n,'s')}<span><b>${esc(n)}</b><small>${[k,m?.lv?`level ${m.lv}+`:'',m?.c].filter(Boolean).join(', ')||(m?'':'Sem guia ainda')}</small></span>${m&&(temE(m)||GU[gk(n)])?(ok=>`<i class="${ok?'ok':''}">${ok?'Guia completo':'Elementos'}</i>`)(temD(m)||GU[gk(n)]):''}</button>`}).join('')+(q&&!ig?`<button type="button" data-hn="${esc(v)}" class="nova">${cover(v,'s')}<span><b>Usar "${esc(v)}"</b><small>Hunt fora da lista: você monta o guia</small></span></button>`:''));hsum()}
 function hsum(){const n=$('hunt').value.trim(),m=n&&!hlA?mob(n):null;if(!n||hlA)return ht('hr2','');
  const f=m&&prin(m,n);ht('hr2',`<div class="hs_"><div class="r sp"><span class="r">${cover(n,'s')}<b>${esc(n)}</b></span><button type="button" data-hn="">Trocar</button></div>${m?`<ul>${VK.map(v=>{const g=gia(n,v,f);return `<li>${vi(v)}<span>${g.a.length?els(g.a):'<span class="sm dim">Falta o elemento</span>'}</span><span class="mi">${ordI(g.i).filter(i=>/colar|anel/.test(i.c)&&!i.ap).slice(0,3).map(i=>mini(i.n)).join('')}</span></li>`}).join('')}</ul>${gBt(n)}`:`<p class="sm dim">Esta hunt ainda não tem guia.${SRV&&boss()?' Escolha o elemento de cada classe, o que mais dá dano e o que levar.':''}</p>${gBt(n,'class="p"')}`}</div>`)}
 const hpega=n=>{$('hunt').value=n;hlA=!n;hl_();if(!n&&matchMedia('(hover:hover)').matches)$('hunt').focus({preventScroll:true})};
@@ -550,7 +552,7 @@ function form(){const m=$('mode').value;document.querySelectorAll('[data-m]').fo
 const stp=(at,n)=>`<div class="stp"><button type="button" ${at}="-1" aria-label="Menos uma pessoa">−</button><span><b>${n}</b> ${n===1?'pessoa':'pessoas'}</span><button type="button" ${at}="1" aria-label="Mais uma pessoa">+</button></div>`,tot=()=>VL.reduce((a,v)=>a+(sg[v]||0),0);
 const vagas=()=>{ht('sgt',stp('data-sn',tot())+'<span class="sm dim">Escolha as classes abaixo.</span>');ht('sg',VL.map(v=>`<div style="--c:var(--${v})">${vi(v)}<span>${v==='LV'?'Qualquer classe':VOC[v]}</span><button type="button" data-sg="${v}" data-n="-1" aria-label="Menos uma ${v2(v)}">−</button><output>${sg[v]||0}</output><button type="button" data-sg="${v}" data-n="1" aria-label="Mais uma ${v2(v)}">+</button></div>`).join(''))};
 function open_(c){edit=c?c.id:null;$('ft').textContent=c?'Editar hunt':'Nova hunt';sg={...(c?c.pt:DP)};
- const n=Date.now(),b=lastSS(c?c.s:n),a=c?ssH(c.s):Math.min(20,Math.floor((n-b)/H)+1),ss=!c||(c.s-b)%(H/2)===0&&c.e-b<=D;
+ const n=Date.now(),b0=lastSS(c?c.s:n),k=Math.floor((n-b0)/H)+1,dp=!c&&k>20,b=dp?lastSS(b0+D+2*H):b0,a=c?ssH(c.s):dp?0:k,ss=!c||(c.s-b)%(H/2)===0&&c.e-b<=D;
  const v={hunt:c?.hunt||'',code:c?.code||'',mode:ss&&!(c&&c.m==='cl')?'ss':'cl',sa:a,sb:c?Math.min(24,a+(c.e-c.s)/H):a+4,ca:c?hm(c.s):'20:00',cb:c?hm(c.e):'23:00',st:c?.st||'ok',note:c?.note||''};
  v.day=v.mode==='ss'?iso(b):iso(c.s);FI.forEach(i=>$(i).value=v[i]);
  $('fv').style.display=c||!me()?'none':'flex';$('fgo').checked=true;$('fxp').checked=c?c.xp!==false:true;vagas();form();hlA=!v.hunt;hl_();$('dg').showModal();if(hlA&&matchMedia('(hover:hover)').matches)$('hunt').focus();$('hl').scrollTop=$('dg').scrollTop=0}

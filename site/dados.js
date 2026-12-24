@@ -85,127 +85,131 @@ const RASHID=['Carlin','Svargrond','Liberty Bay','Port Hope','Ankrahmun','Darash
 const LE={F:'fisico',T:'terra',O:'fogo',M:'morte',E:'energia',S:'sagrado',G:'gelo',D:'dreno'};
 const RPG={E:[['fisico'],'Diamond Arrow e Ethereal Barrage.',['Diamond Arrow']],D:[['sagrado','fisico'],'Divine Barrage, com Diamond Arrow.',['Diamond Arrow']],G:[['sagrado','gelo'],'Divine Barrage, com Froststorm Arrow.',['Froststorm Arrow']]};
 const EDG={TG:[['terra','gelo'],'Forked Thorns e Forked Glacier.'],TF:[['terra','fogo'],'Forked Thorns e Great Fireball.',['Great Fireball Rune']],TS:[['terra'],'Forked Thorns e Stone Shower.',['Stone Shower Rune']],GA:[['gelo'],'Forked Glacier e Avalanche.',['Avalanche Rune']],GE:[['gelo','energia'],'Forked Glacier e Thunderstorm.',['Thunderstorm Rune']],GF:[['gelo','fogo'],'Forked Glacier e Great Fireball.',['Great Fireball Rune']],WG:[['gelo'],'Strong Ice Wave e Forked Glacier.']};
-// nome, como reconhecer, level do guia, Knight, Paladin, Sorcerer, Druid, Monk, e o que mais se sabe (dano: TibiaStats)
+// nome, como reconhecer, level do guia, Knight, Paladin, Sorcerer, Druid, Monk, e o que mais se sabe: cidade, mobs (o primeiro é a capa) e dano, pelo TibiaStats
 const CAT=[
 ['Cobra Bastion','cobra',400,'GOEM','E','M','GA','E',{c:'Ankrahmun',p:'Cobra Assassin',mb:['Cobra Assassin','Cobra Scout','Cobra Vizier'],d:{fisico:48,terra:46,morte:5}}],
 ['Azzilon Castle','azzi.*cast',400,'GE','E','E','TG','E',{c:'Edron',p:'Gorger Inferniarch',mb:['Gorger Inferniarch','Broodrider Inferniarch','Sineater Inferniarch'],d:{morte:44,fisico:31,fogo:25}}],
 ['Girtablilu (Ruins of Nuur)','girtab|nuur',500,'E','E','E','TG','E',{c:'Issavi',p:'Girtablilu Warrior',mb:['Girtablilu Warrior','Venerable Girtablilu'],d:{terra:57,morte:28,fisico:15}}],
-['Issavi Surface (Goannas)','issavi.*surf|goanna',500,'G','E','E','TG','E'],['Bashmu','bashmu',500,'G','E','M','TG','E'],['Issavi Sphinx e Crypt Warden','sphinx|crypt warden',400,'M','E','M','TG','E'],['Issavi Sewers','issavi.*sewer',500,'G','G','','TG','T'],['Issavi Ogres','ogre',500,'','D','E','WG',''],
-['Nagas de Marapur','naga',400,'TE','E','E','TG','T'],['Tartarugas de Marapur','turtle|tartaruga',300,'TEM','E','','TS','T'],["Nimmersatt's Breeding Ground",'nimmers',600,'T','E','E','TG','T'],
-['Winter Court','winter',300,'O','E','O','TF','T'],['Summer Court','summer',300,'G','E','M','TG','T'],['Otherworld','otherworld',350,'T','E','O','TS','T'],['Deathlings','deathling',400,'TE','E','E','TS','ET'],['Carnisylvans','carnisy',400,'O','E','O','TG',''],
-['Weretigers','weretiger',300,'TO','E','','TS','T'],['Werecrocodiles','werecroc',300,'G','D','E','TG','E'],['Werelions','werelion',300,'','','E','WG',''],['Iksupan Last Stand','iks.*last',300,'E','E','','TG','E'],['Iksupan Occupied Sanctuary','iks.*(occup|sanct)',300,'E','E','E','TG','E'],
-['Upper Roshamuul','upper.*rosh',400,'','E','E','GE','E'],['Roshamuul West','rosh.*west',300,'FG','','','','F'],['Roshamuul Prison','prison',300,'FE','','','','F'],['Roshamuul Mines','rosh.*mine|terrorsleep',300,'E','E','E','','E'],
-['Oramond Catacombs','oramond.*cata',300,'F','','','GF','F'],['Oramond Mountain Hideout','hideout',400,'E','D','E','','E'],['Oramond Fury','fury',300,'','E','E','WG',''],['Floating Savants (MoTA)','savant|mota',400,'G','E','','TG','E'],
-['Warzone 1','(warzone|wz) ?1',400,'O','E','O','GF','F'],['Warzone 2','(warzone|wz) ?2',500,'G','D','E','GA','FE'],['Warzone 3','(warzone|wz) ?3',400,'E','D','E','GE','E'],['Warzone 4','(warzone|wz) ?4',300,'O','','','GF','F'],['Warzone 5','(warzone|wz) ?5',300,'OGT','','','TG',''],['Warzone 6','(warzone|wz) ?6',300,'G','','','TG','E'],['Warzone 7','(warzone|wz) ?7',500,'O','E','O','TG','E'],['Warzone 8','(warzone|wz) ?8',500,'G','E','E','TG','T'],['Warzone 9','(warzone|wz) ?9',600,'','E','M','TG','T'],
-['Azzilon Walls','azzi.*wall',400,'GE','E','','','E'],['Azzilon Catacombs','azzi.*cata',600,'','E','M','TG','T'],['Onyx Massif','onyx',700,'MEG','E','EM','TG','E'],['Darkfire Gorge','darkfire',700,'MEG','E','M','TG','E'],['Bloodfire Gorge','bloodfire',800,'F','E','O','TG','F'],['Bulltaur Lair','bulltaur',600,'T','E','M','TG','T'],
-['Ingol -3','ingol.*3',800,'','E','O','GA','F'],['Ingol','ingol(?!.*[345])',600,'','E','M','TG','F'],['True Asuras','true asura',800,'E','E','E','TG','FET'],['Asura Citadel','citadel',800,'T','E','E','TG','T'],['Asura Mirror','asura.*mirr',300,'','','E','GE',''],['Asura Palace','asura.*pal',300,'','','','GE',''],
-['Candia','candia|nibble',300,'','','E','TG',''],['Deep Desert','deep desert',500,'','E','E','TG','T'],['Usurpers','usurper',500,'','E','M','TG',''],['Crypt Warriors','crypt warrior',400,'','D','OE','TG','E'],['Podzilla (Quaras)','podzilla|quara',800,'','E','E','TS','T'],['Forsaken Crypt','forsaken',1000,'','E','M','TG',''],
-['Feru Plague Seal','plague',700,'E','','','','E'],['Feru Pumin Seal','pumin',800,'E','E','E','','E'],['Feru Infernatil Seal','infernatil',600,'G','','','','E'],['Feru DT Seal','feru.*dt|dark torturer',600,'G','E','','','F'],['Feru Juggernauts','juggernaut',600,'','E','E','GE','E'],['Feru Mazoran','mazoran',600,'','E','E','GA','F'],['Feru Undead Dragons','undead dragon',600,'','E','E','GE','FE'],['Ferumbras Way','feru.*way',600,'G','E','','','F'],
-['Rattica -7','rattica',300,'TF','','E','TG','FT'],['Greed Dimension','greed',300,'EGM','','M','WG','E']
+['Issavi Surface (Goannas)','issavi.*surf|goanna',500,'G','E','E','TG','E',{c:'Issavi',mb:'Adult Goanna|Young Goanna|Manticore|Feral Sphinx'}],['Bashmu','bashmu',500,'G','E','M','TG','E',{c:'Issavi',mb:'Bashmu|Juvenile Bashmu',d:{energia:36,terra:36,fisico:28}}],['Issavi Sphinx e Crypt Warden','sphinx|crypt warden',400,'M','E','M','TG','E',{c:'Issavi',mb:'Sphinx|Crypt Warden'}],['Issavi Sewers','issavi.*sewer',500,'G','G','','TG','T',{c:'Issavi',mb:'Burning Gladiator|Black Sphinx Acolyte'}],['Issavi Ogres','ogre',500,'','D','E','WG','',{c:'Issavi',mb:'Ogre Ruffian|Ogre Rowdy|Ogre Sage'}],
+['Nagas de Marapur','naga',400,'TE','E','E','TG','T',{c:'Marapur',mb:'Naga Warrior|Naga Archer'}],['Tartarugas de Marapur','turtle|tartaruga',300,'TEM','E','','TS','T',{c:'Marapur',mb:'Two-Headed Turtle'}],["Nimmersatt's Breeding Ground",'nimmers',600,'T','E','E','TG','T',{c:'Zao',mb:'Dragolisk|Mega Dragon|Wardragon'}],
+['Winter Court','winter',300,'O','E','O','TF','T',{c:'Feyrist',mb:'Crazed Winter Vanguard|Crazed Winter Rearguard|Soul-Broken Harbinger'}],['Summer Court','summer',300,'G','E','M','TG','T',{c:'Feyrist',mb:'Crazed Summer Vanguard|Crazed Summer Rearguard|Insane Siren'}],['Otherworld','otherworld',350,'T','E','O','TS','T',{mb:'Reality Reaver|Dread Intruder|Sparkion|Breach Brood'}],['Deathlings','deathling',400,'TE','E','E','TS','ET',{mb:'Deathling Scout|Deathling Spellsinger'}],['Carnisylvans','carnisy',400,'O','E','O','TG','',{mb:'Hulking Carnisylvan|Dark Carnisylvan|Poisonous Carnisylvan'}],
+['Weretigers','weretiger',300,'TO','E','','TS','T',{mb:'Weretiger|White Weretiger'}],['Werecrocodiles','werecroc',300,'G','D','E','TG','E',{mb:'Werecrocodile|Feral Werecrocodile'}],['Werelions','werelion',300,'','','E','WG','',{mb:'Werelion|Werelioness|White Lion'}],['Iksupan Last Stand','iks.*last',300,'E','E','','TG','E',{c:'Port Hope',mb:'Mitmah Scout|Mitmah Seer|Iks Yapunac'}],['Iksupan Occupied Sanctuary','iks.*(occup|sanct)',300,'E','E','E','TG','E',{c:'Port Hope',mb:'Mitmah Seer|Mitmah Scout'}],
+['Upper Roshamuul','upper.*rosh',400,'','E','E','GE','E',{c:'Roshamuul',mb:'Guzzlemaw|Frazzlemaw|Silencer|Retching Horror|Choking Fear|Terrorsleep|Feversleep'}],['Roshamuul West','rosh.*west',300,'FG','','','','F'],['Roshamuul Prison','prison',300,'FE','','','','F'],['Roshamuul Mines','rosh.*mine|terrorsleep',300,'E','E','E','','E',{c:'Roshamuul',mb:'Terrorsleep|Feversleep'}],
+['Oramond Catacombs','oramond.*cata',300,'F','','','GF','F'],['Oramond Mountain Hideout','hideout',400,'E','D','E','','E'],['Oramond Fury','fury',300,'','E','E','WG','',{c:'Oramond',mb:'Fury'}],['Floating Savants (MoTA)','savant|mota',400,'G','E','','TG','E',{mb:'Floating Savant'}],
+['Warzone 1','(warzone|wz) ?1',400,'O','E','O','GF','F',{c:'Kazordoon',mb:'Humongous Fungus|Hideous Fungus'}],['Warzone 2','(warzone|wz) ?2',500,'G','D','E','GA','FE',{c:'Kazordoon',mb:'Weeper|Magma Crawler'}],['Warzone 3','(warzone|wz) ?3',400,'E','D','E','GE','E',{c:'Kazordoon',mb:'Cliff Strider|Ironblight'}],['Warzone 4','(warzone|wz) ?4',300,'O','','','GF','F',{c:'Kazordoon',mb:'Drillworm|Elder Wyrm|Lava Lurker|Chasm Spawn',d:{fisico:40,terra:23,fogo:15,dreno:11,energia:7,morte:4}}],['Warzone 5','(warzone|wz) ?5',300,'OGT','','','TG','',{c:'Kazordoon',mb:'Tunnel Tyrant|High Voltage Elemental|Cave Devourer'}],['Warzone 6','(warzone|wz) ?6',300,'G','','','TG','E',{c:'Kazordoon',mb:'Diremaw|Deepworm|Spit Nettle'}],['Warzone 7','(warzone|wz) ?7',500,'O','E','O','TG','E'],['Warzone 8','(warzone|wz) ?8',500,'G','E','E','TG','T'],['Warzone 9','(warzone|wz) ?9',600,'','E','M','TG','T'],
+['Azzilon Walls','azzi.*wall',400,'GE','E','','','E'],['Azzilon Catacombs','azzi.*cata',600,'','E','M','TG','T',{c:'Edron',mb:'Hellhunter Inferniarch|Spellreaper Inferniarch|Brinebrute Inferniarch',d:{fisico:40,morte:33,energia:27}}],['Onyx Massif','onyx',700,'MEG','E','EM','TG','E'],['Darkfire Gorge','darkfire',700,'MEG','E','M','TG','E',{mb:'Omega Battler|Omega Bulwark|Omega Bastion|Omega Cinderflayer|Omega Moonbreaker'}],['Bloodfire Gorge','bloodfire',800,'F','E','O','TG','F',{mb:'Raubritter Skirmisher|Raubritter Marksman|Raubritter Chastener'}],['Bulltaur Lair','bulltaur',600,'T','E','M','TG','T',{c:'Venore',mb:'Bulltaur Brute|Bulltaur Forgepriest|Bulltaur Alchemist',d:{fisico:34,energia:25,morte:16,sagrado:13,gelo:13}}],
+['Ingol -3','ingol.*3',800,'','E','O','GA','F',{c:'Ingol',mb:'Carnivostrich|Boar Man|Liodile|Crape Man|Harpy'}],['Ingol','ingol(?!.*[345])',600,'','E','M','TG','F',{c:'Ingol',mb:'Harpy|Rhindeer|Crape Man'}],['True Asuras','true asura',800,'E','E','E','TG','FET',{c:'Port Hope',mb:'True Dawnfire Asura|True Midnight Asura|True Frost Flower Asura'}],['Asura Citadel','citadel',800,'T','E','E','TG','T'],['Asura Mirror','asura.*mirr',300,'','','E','GE','',{c:'Port Hope',mb:'Dawnfire Asura|Midnight Asura|Frost Flower Asura',d:{fisico:49,morte:25,fogo:12,gelo:8,dreno:6}}],['Asura Palace','asura.*pal',300,'','','','GE','',{c:'Port Hope',mb:'Midnight Asura|Dawnfire Asura|Frost Flower Asura'}],
+['Candia','candia|nibble',300,'','','E','TG','',{mb:'Nibblemaw'}],['Deep Desert','deep desert',500,'','E','E','TG','T',{mb:'Undead Elite Gladiator|Skeleton Elite Warrior'}],['Usurpers','usurper',500,'','E','M','TG','',{mb:'Usurper Knight|Usurper Archer|Usurper Warlock'}],['Crypt Warriors','crypt warrior',400,'','D','OE','TG','E',{mb:'Crypt Warrior'}],['Podzilla (Quaras)','podzilla|quara',800,'','E','E','TS','T',{mb:'Quara Plunderer|Quara Raider|Quara Looter|Rootthing Nutshell|Rootthing Bug Tracker|Rootthing Amber Shaper'}],['Forsaken Crypt','forsaken',1000,'','E','M','TG',''],
+['Feru Plague Seal','plague',700,'E','','','','E'],['Feru Pumin Seal','pumin',800,'E','E','E','','E'],['Feru Infernatil Seal','infernatil',600,'G','','','','E'],['Feru DT Seal','feru.*dt|dark torturer',600,'G','E','','','F',{mb:'Dark Torturer'}],['Feru Juggernauts','juggernaut',600,'','E','E','GE','E',{mb:'Juggernaut'}],['Feru Mazoran','mazoran',600,'','E','E','GA','F'],['Feru Undead Dragons','undead dragon',600,'','E','E','GE','FE',{c:'Roshamuul',mb:'Undead Dragon|Hellflayer|Vexclaw|Blightwalker',d:{fisico:32,dreno:19,morte:17,fogo:14,terra:13,energia:6}}],['Ferumbras Way','feru.*way',600,'G','E','','','F'],
+['Rattica -7','rattica',300,'TF','','E','TG','FT'],['Greed Dimension','greed',300,'EGM','','M','WG','E'],
+['Lower Roshamuul','lower.*rosh',0,'','','','','',{c:'Roshamuul',mb:'Frazzlemaw|Guzzlemaw|Silencer'}],['Secret Library (Fogo)','library.*(fogo|fire)',0,'','','','','',{mb:'Burning Book|Guardian of Tales|Ink Blob'}],['Secret Library (Gelo)','library.*(gelo|ice)',0,'','','','','',{mb:'Icecold Book|Squid Warden|Animated Feather'}],['Secret Library (Energia)','library.*energ',0,'','','','','',{mb:'Energetic Book|Brain Squid|Knowledge Elemental'}],['Secret Library (Terra)','library.*(terra|earth)',0,'','','','','',{mb:'Cursed Book'}],
+["Carnivora's Rocks",'carnivora',0,'','','','','',{mb:'Lumbering Carnivor|Menacing Carnivor|Spiky Carnivor'}],['Claustrophobic Inferno','claustro',0,'','','','','',{mb:'Brachiodemon|Infernal Demon|Infernal Phantom'}],['Rotten Wasteland','rotten.*waste',0,'','','','','',{mb:'Branchy Crawler|Mould Phantom|Rotten Golem'}],['Ebb and Flow','ebb',0,'','','','','',{mb:'Bony Sea Devil|Capricious Phantom|Turbulent Elemental'}],['Furious Crater','furious|crater',0,'','','','','',{mb:'Cloak of Terror|Vibrant Phantom|Courage Leech'}],['Mirrored Nightmare','mirrored',0,'','','','','',{mb:'Many Faces|Distorted Phantom'}],
+['Gloom Pillars','gloom.*pillar',0,'','','','','',{mb:'Wandering Pillar'}],['Darklight Core','darklight',0,'','','','','',{mb:'Walking Pillar|Darklight Source|Darklight Striker|Darklight Matter'}],['Gnomprona','gnomprona',0,'','','','','',{mb:'Sulphider|Sulphur Spouter|Nighthunter|Stalking Stalk|Undertaker|Headpecker|Mantosaurus|Mercurial Menace|Noxious Ripptor'}]
 ].map(([t,re,lv,ek,rp,ms,ed,em,x={}])=>{const e=s=>[...s].map(c=>LE[c]),nm=a=>a.map(k=>ELEM[k][0].toLowerCase()).join(', ').replace(/, (?=[^,]*$)/,' ou '),k={},w=(s,f)=>{const a=e(s);return [a,f(nm(a)),'g']};
  if(ek)k.EK=w(ek,n=>`Arma ou imbuement de ${n}.`);if(rp)k.RP=[RPG[rp][0],RPG[rp][1],'g',RPG[rp][2]];if(ms)k.MS=w(ms,n=>`Magias de ${n}.`);if(ed)k.ED=[EDG[ed][0],EDG[ed][1],'g',EDG[ed][2]||[]];if(em)k.EM=w(em,n=>`Arma ou imbuement de ${n}.`);
- return{re:new RegExp(re,'i'),t,lv,c:x.c||'',p:x.p||'',mb:x.mb||[],cat:1,fl:[{n:'',m:{},k}],df:x.d?[{n:'',v:x.d}]:[],dn:x.d?'Conta do TibiaStats, pelos ataques dos mobs daqui.':''}});
+ const mb=typeof x.mb==='string'?x.mb.split('|'):x.mb||[];
+ return{re:new RegExp(re,'i'),t,lv,c:x.c||'',p:x.p||mb[0]||'',mb,cat:1,fl:[{n:'',m:{},k}],df:x.d?[{n:'',v:x.d}]:[],dn:x.d?'Conta do TibiaStats, pelos ataques dos mobs daqui.':''}});
 
 // nomes que aparecem ao marcar uma hunt, além dos que têm guia
-const NOMES=['Buried Cathedral','Norcferatu West','Norcferatu East','Norcferatu Fortress','Falcon Bastion','Alminha de Port Hope','Alminha de Venore',...CAT.map(h=>h.t),'Lower Roshamuul','Secret Library (Fogo)','Secret Library (Gelo)','Secret Library (Energia)','Secret Library (Terra)','Carnivora\'s Rocks','Claustrophobic Inferno','Rotten Wasteland','Ebb and Flow','Furious Crater','Mirrored Nightmare','Jaded Roots','Putrefactory','Gloom Pillars','Darklight Core','Gnomprona'];
+const NOMES=['Buried Cathedral','Norcferatu West','Norcferatu East','Norcferatu Fortress','Falcon Bastion','Alminha de Port Hope','Alminha de Venore',...CAT.map(h=>h.t),'Jaded Roots','Putrefactory'];
 
 // ---------- itens para levar. Proteções, level e duração: TibiaWiki BR (23/12/2026)
-// nome | tipo (! = poucas cargas, para apuro; ~ = só na lista, o site não sugere sozinho) | level | classes (K P S D M; vazio = todas) | proteção em % (* = todos os elementos) | bônus | dura | cores do desenho
+// número do item no Tibia (acha a foto oficial) e nome | tipo (! = poucas cargas, para apuro; ~ = só na lista, o site não sugere sozinho) | level | classes (K P S D M; vazio = todas) | proteção em % (* = todos os elementos) | bônus | dura | cores do desenho
 const TI={colar:'Colar',anel:'Anel',trinket:'Trinket',imb:'Imbuement',mun:'Munição',runa:'Runa',poc:'Poção',outro:'Outro'};
-const ITENS=`Prismatic Necklace|colar|150||F10 E15||750 cargas|#c9d4e4 #8fe3ff
-Gill Necklace|colar|150||F15 T10||750 cargas|#9fb7a8 #6fd6a8
-Terra Amulet|colar|60||T20 O-10||200 cargas|#b98d4d #6cc14b
-Magma Amulet|colar|60||O20 G-10||200 cargas|#d6a24a #ff6a3c
-Glacier Amulet|colar|60||G20 E-10||200 cargas|#c7d7e6 #6cc9ff
-Lightning Pendant|colar|60||E20 T-10||200 cargas|#d9c25a #b088ff
-Garlic Necklace|colar|0||D20||150 cargas|#c9b48a #f3ead2
-Greater Garlic Necklace|colar~|0||D50||500 cargas|#d6b25e #fff6dc
-Elven Amulet|colar~|0||*5||50 cargas|#8fc7a4 #e6f7c7
-Glooth Amulet|colar~|75|SD|*10||20 cargas|#8c9a5b #c7e25c
-The Cobra Amulet|colar~|250||M9||não gasta|#c79a3d #4c9a5f
-Lion Amulet|colar~|230||F3 G7||não gasta|#e0b65a #f7dd97
-Rainbow Necklace|colar~|220||F3 O6 G-5||não gasta|#ff9ac0 #ffd36a
-Candy Necklace|colar~|220||F3 E6 T-5||não gasta|#ff8fb4 #fff0f6
-Exotic Amulet|colar~|180||F4 T5||não gasta|#b58a4e #63c08d
-Foxtail Amulet|colar~|100||F5||não gasta|#c98a4c #ff9a4d
-Stone Skin Amulet|colar!|0||F80 M80||5 cargas|#8b8f98 #b9bec8
-Sacred Tree Amulet|colar!|80||F60 T40||5 cargas|#8c6a3f #79c65a
-Bonfire Amulet|colar!|80||F60 O40||5 cargas|#a0573a #ff8a3c
-Leviathan's Amulet|colar!|80||F60 G40||5 cargas|#5a7fa8 #8adcff
-Shockwave Amulet|colar!|80||F60 E40||5 cargas|#6d62a8 #c9a4ff
-Enchanted Turtle Amulet|colar|200|K|F7 G15|+3 skill|2 h|#7fa08a #59b7c9
-Enchanted Flamingo Amulet of Valor|colar|270|K|F7 O12|+4 skill, +1 shielding|3 h|#e0b65a #ff7d9c
-Collar of Red Plasma|colar|150|K|F5|+4 skill|30 min|#ff4d4d #ffb0a0 p
-Enchanted Sleep Shawl|colar|180|P|F7 T24|+3 distance|1 h|#6a5a9c #a7c7ff
-Enchanted Pendulet|colar|180|P|F5 E18|+3 distance|2 h|#c7a24d #b088ff
-Enchanted Flamingo Amulet of Precision|colar|270|P|F5 O14|+4 distance, +1 em sagrado|3 h|#e0b65a #ff9ab0
-Collar of Blue Plasma|colar|150|P||+4 distance, +2 magic level|30 min|#3f8cff #a8d0ff p
-Enchanted Theurgic Amulet|colar|220|SD|F3 T14|+3 magic level|2 h|#c9b46a #8de06a
-Enchanted Flamingo Amulet of Destruction|colar|270|S|F3 O11|+3 magic level, +1 em energia|3 h|#e0b65a #c77dff
-Enchanted Flamingo Amulet of Nature|colar|270|D|F3 O11|+3 magic level, +1 em gelo|3 h|#e0b65a #7dd6ff
-Collar of Green Plasma|colar|150|SD||+3 magic level|30 min|#3fd06a #b8ffc8 p
-Enchanted Merudri Brooch|colar|220|M|F4 O15|+3 fist, +1 magic level|2 h|#d6a24a #ff9a4d
-Enchanted Swan Amulet of Balance|colar|270|M|F4 G12|+4 fist, +2 magic level|3 h|#dfe8f5 #8fdcff
-Collar of Orange Plasma|colar|150|M||+4 fist, +2 magic level|30 min|#ff9a3c #ffd9a8 p
-Prismatic Ring|anel|120||F10 E8||1 h|#d3dcea #8fe3ff
-Enchanted Blister Ring|anel|220||O6||1 h|#b5654a #ff7a45
-Enchanted Ring of Souls|anel|200||F2 D10||2 h|#5f7f8f #9ff0e0
-Butterfly Ring|anel~|50||M3||não gasta|#d6b25e #ff9ad6
-Death Ring|anel~|0||M5|−10 shielding|7 min|#6d7078 #a7a9c9
-Warding Ring of the Gullet|anel~|300||*5||1 h|#a03a4a #ffb0b8
-Energy Ring|anel~|0|KPM|||10 min|#d9c25a #b088ff|Escudo de mana
-Life Ring|anel~|0||||20 min|#d6b25e #ff6f7d|Regenera vida e mana
-Ring of Healing|anel~|0||||7 min|#d3dcea #7de0a0|Regenera mais rápido
-Might Ring|anel!|0||*20||20 cargas|#e0b65a #ffe28a
-Charged Spiritthorn Ring|anel|400|K|F8 O4 T4 E4 G4|+3 skill|3 h|#c94f4f #ffb0a0
-Charged Alicorn Ring|anel|400|P|O4 T4 E4 G4 S4 M4|+3 distance, +1 magic level|3 h|#f3e2b0 #ffe08a
-Charged Arcanomancer Sigil|anel|400|S|O4 T4 E4 G4|+2 magic level, +1 em fogo e energia|3 h|#8a63d6 #ff9a5c
-Charged Arboreal Ring|anel|400|D|O4 T4 E4 G4|+2 magic level|3 h|#8c6a3f #8fe07a
-Charged Ethereal Ring|anel|400|M|F4 O4 T4 E4 G4|+3 fist, +2 magic level|3 h|#9fd0e8 #e6fbff
-Ring of Red Plasma|anel|100|K|F3|+3 skill|30 min|#ff4d4d #ffb0a0
-Ring of Blue Plasma|anel|100|P||+3 distance, +1 magic level|30 min|#3f8cff #a8d0ff
-Ring of Green Plasma|anel|100|SD||+2 magic level|30 min|#3fd06a #b8ffc8
-Ring of Orange Plasma|anel|100|M|F2|+3 fist, +1 magic level|30 min|#ff9a3c #ffd9a8
-Moon Mirror|trinket|0||M5||não gasta|#8fa4c9 #dfe8ff
-Sun Catcher|trinket|0||O5||não gasta|#d6963a #ffd36a
-Scarab Ocarina|trinket|0||T2||não gasta|#a8843f #7fcf9a
-Lich Shroud|imb|0|||||#a7a9c9|Protege de morte
-Dragon Hide|imb|0|||||#ff8250|Protege de fogo
-Quara Scale|imb|0|||||#8fdcff|Protege de gelo
-Snake Skin|imb|0|||||#8fd05c|Protege de terra
-Cloud Fabric|imb|0|||||#c39bff|Protege de energia
-Demon Presence|imb|0|||||#ffe08a|Protege de sagrado
-Scorch|imb~|0|KP||||#ff8250|Arma bate de fogo
-Venom|imb~|0|KPM||||#8fd05c|Arma bate de terra
-Frost|imb~|0|KP||||#8fdcff|Arma bate de gelo
-Electrify|imb~|0|KPM||||#c39bff|Arma bate de energia
-Reap|imb~|0|KP||||#a7a9c9|Arma bate de morte
-Vampirism|imb~|0|||||#ff6f7d|Rouba vida
-Void|imb~|0|||||#6fa8ff|Rouba mana
-Strike|imb~|0|||||#ffd36a|Dano crítico
-Diamond Arrow|mun|0|P||||#c9f3ff #ffffff|Físico
-Firestorm Arrow|mun|0|P||||#ff8250 #ffd36a|Fogo
-Froststorm Arrow|mun|0|P||||#8fdcff #ffffff|Gelo
-Thunderstorm Arrow|mun|0|P||||#c39bff #f3e6ff|Energia
-Spectral Bolt|mun|0|P||||#9ff0e0 #ffffff|Virote
-Avalanche Rune|runa|0|||||#8fdcff|Gelo em área
-Thunderstorm Rune|runa|0|||||#c39bff|Energia em área
-Great Fireball Rune|runa|0|||||#ff8250|Fogo em área
-Stone Shower Rune|runa|0|||||#8fd05c|Terra em área
-Sudden Death Rune|runa|0|||||#a7a9c9|Morte, um alvo
-Magic Wall Rune|runa|0|||||#ffe08a|Fecha a passagem
-Wild Growth Rune|runa|0|||||#6cc14b|Fecha a passagem
-Supreme Health Potion|poc|0|K||||#ff4d5e|Vida
-Ultimate Health Potion|poc|0|K||||#e8485a|Vida
-Ultimate Spirit Potion|poc|0|PM||||#c77dff|Vida e mana
-Great Spirit Potion|poc|0|PM||||#b06ae0|Vida e mana
-Ultimate Mana Potion|poc|0|SD||||#4d8cff|Mana
-Great Mana Potion|poc|0|SD||||#5f9cff|Mana
-Mastermind Potion|poc|0|SD||||#7de0a0|Mais magic level
-Bullseye Potion|poc|0|P||||#ffd36a|Mais distance
-Berserk Potion|poc|0|K||||#ff9a4d|Mais skill`.split('\n').map(l=>{const[n,c,lv,v,pr,s,q,cor='',w]=l.split('|'),p={};
+const ITENS=`16113 Prismatic Necklace|colar|150||F10 E15||750 cargas|#c9d4e4 #8fe3ff
+16108 Gill Necklace|colar|150||F15 T10||750 cargas|#9fb7a8 #6fd6a8
+814 Terra Amulet|colar|60||T20 O-10||200 cargas|#b98d4d #6cc14b
+817 Magma Amulet|colar|60||O20 G-10||200 cargas|#d6a24a #ff6a3c
+815 Glacier Amulet|colar|60||G20 E-10||200 cargas|#c7d7e6 #6cc9ff
+816 Lightning Pendant|colar|60||E20 T-10||200 cargas|#d9c25a #b088ff
+3083 Garlic Necklace|colar|0||D20||150 cargas|#c9b48a #f3ead2
+51275 Greater Garlic Necklace|colar~|0||D50||500 cargas|#d6b25e #fff6dc
+3082 Elven Amulet|colar~|0||*5||50 cargas|#8fc7a4 #e6f7c7
+21183 Glooth Amulet|colar~|75|SD|*10||20 cargas|#8c9a5b #c7e25c
+31631 The Cobra Amulet|colar~|250||M9||não gasta|#c79a3d #4c9a5f
+34158 Lion Amulet|colar~|230||F3 G7||não gasta|#e0b65a #f7dd97
+30323 Rainbow Necklace|colar~|220||F3 O6 G-5||não gasta|#ff9ac0 #ffd36a
+45641 Candy Necklace|colar~|220||F3 E6 T-5||não gasta|#ff8fb4 #fff0f6
+35523 Exotic Amulet|colar~|180||F4 T5||não gasta|#b58a4e #63c08d
+27565 Foxtail Amulet|colar~|100||F5||não gasta|#c98a4c #ff9a4d
+3081 Stone Skin Amulet|colar!|0||F80 M80||5 cargas|#8b8f98 #b9bec8
+9302 Sacred Tree Amulet|colar!|80||F60 T40||5 cargas|#8c6a3f #79c65a
+9301 Bonfire Amulet|colar!|80||F60 O40||5 cargas|#a0573a #ff8a3c
+9303 Leviathan's Amulet|colar!|80||F60 G40||5 cargas|#5a7fa8 #8adcff
+9304 Shockwave Amulet|colar!|80||F60 E40||5 cargas|#6d62a8 #c9a4ff
+39233 Enchanted Turtle Amulet|colar|200|K|F7 G15|+3 skill|2 h|#7fa08a #59b7c9
+54510 Enchanted Flamingo Amulet of Valor|colar|270|K|F7 O12|+4 skill, +1 shielding|3 h|#e0b65a #ff7d9c
+23544 Collar of Red Plasma|colar|150|K|F5|+4 skill|30 min|#ff4d4d #ffb0a0 p
+30342 Enchanted Sleep Shawl|colar|180|P|F7 T24|+3 distance|1 h|#6a5a9c #a7c7ff
+30344 Enchanted Pendulet|colar|180|P|F5 E18|+3 distance|2 h|#c7a24d #b088ff
+54511 Enchanted Flamingo Amulet of Precision|colar|270|P|F5 O14|+4 distance, +1 em sagrado|3 h|#e0b65a #ff9ab0
+23542 Collar of Blue Plasma|colar|150|P||+4 distance, +2 magic level|30 min|#3f8cff #a8d0ff p
+30403 Enchanted Theurgic Amulet|colar|220|SD|F3 T14|+3 magic level|2 h|#c9b46a #8de06a
+54512 Enchanted Flamingo Amulet of Destruction|colar|270|S|F3 O11|+3 magic level, +1 em energia|3 h|#e0b65a #c77dff
+54513 Enchanted Flamingo Amulet of Nature|colar|270|D|F3 O11|+3 magic level, +1 em gelo|3 h|#e0b65a #7dd6ff
+23543 Collar of Green Plasma|colar|150|SD||+3 magic level|30 min|#3fd06a #b8ffc8 p
+50154 Enchanted Merudri Brooch|colar|220|M|F4 O15|+3 fist, +1 magic level|2 h|#d6a24a #ff9a4d
+54514 Enchanted Swan Amulet of Balance|colar|270|M|F4 G12|+4 fist, +2 magic level|3 h|#dfe8f5 #8fdcff
+50152 Collar of Orange Plasma|colar|150|M||+4 fist, +2 magic level|30 min|#ff9a3c #ffd9a8 p
+16114 Prismatic Ring|anel|120||F10 E8||1 h|#d3dcea #8fe3ff
+31557 Enchanted Blister Ring|anel|220||O6||1 h|#b5654a #ff7a45
+32621 Enchanted Ring of Souls|anel|200||F2 D10||2 h|#5f7f8f #9ff0e0
+25698 Butterfly Ring|anel~|50||M3||não gasta|#d6b25e #ff9ad6
+6299 Death Ring|anel~|0||M5|−10 shielding|7 min|#6d7078 #a7a9c9
+0 Warding Ring of the Gullet|anel~|300||*5||1 h|#a03a4a #ffb0b8
+3051 Energy Ring|anel~|0|KPM|||10 min|#d9c25a #b088ff|Escudo de mana
+3052 Life Ring|anel~|0||||20 min|#d6b25e #ff6f7d|Regenera vida e mana
+3098 Ring of Healing|anel~|0||||7 min|#d3dcea #7de0a0|Regenera mais rápido
+3048 Might Ring|anel!|0||*20||20 cargas|#e0b65a #ffe28a
+39177 Charged Spiritthorn Ring|anel|400|K|F8 O4 T4 E4 G4|+3 skill|3 h|#c94f4f #ffb0a0
+39180 Charged Alicorn Ring|anel|400|P|O4 T4 E4 G4 S4 M4|+3 distance, +1 magic level|3 h|#f3e2b0 #ffe08a
+39183 Charged Arcanomancer Sigil|anel|400|S|O4 T4 E4 G4|+2 magic level, +1 em fogo e energia|3 h|#8a63d6 #ff9a5c
+39186 Charged Arboreal Ring|anel|400|D|O4 T4 E4 G4|+2 magic level|3 h|#8c6a3f #8fe07a
+50147 Charged Ethereal Ring|anel|400|M|F4 O4 T4 E4 G4|+3 fist, +2 magic level|3 h|#9fd0e8 #e6fbff
+23533 Ring of Red Plasma|anel|100|K|F3|+3 skill|30 min|#ff4d4d #ffb0a0
+23529 Ring of Blue Plasma|anel|100|P||+3 distance, +1 magic level|30 min|#3f8cff #a8d0ff
+23531 Ring of Green Plasma|anel|100|SD||+2 magic level|30 min|#3fd06a #b8ffc8
+50150 Ring of Orange Plasma|anel|100|M|F2|+3 fist, +1 magic level|30 min|#ff9a3c #ffd9a8
+25975 Moon Mirror|trinket|0||M5||não gasta|#8fa4c9 #dfe8ff
+25977 Sun Catcher|trinket|0||O5||não gasta|#d6963a #ffd36a
+43740 Scarab Ocarina|trinket|0||T2||não gasta|#a8843f #7fcf9a
+51454 Lich Shroud|imb|0|||||#a7a9c9|Protege de morte
+51449 Dragon Hide|imb|0|||||#ff8250|Protege de fogo
+51457 Quara Scale|imb|0|||||#8fdcff|Protege de gelo
+51461 Snake Skin|imb|0|||||#8fd05c|Protege de terra
+51447 Cloud Fabric|imb|0|||||#c39bff|Protege de energia
+51448 Demon Presence|imb|0|||||#ffe08a|Protege de sagrado
+51459 Scorch|imb~|0|KP||||#ff8250|Arma bate de fogo
+51465 Venom|imb~|0|KPM||||#8fd05c|Arma bate de terra
+51453 Frost|imb~|0|KP||||#8fdcff|Arma bate de gelo
+51450 Electrify|imb~|0|KPM||||#c39bff|Arma bate de energia
+51458 Reap|imb~|0|KP||||#a7a9c9|Arma bate de morte
+51464 Vampirism|imb~|0|||||#ff6f7d|Rouba vida
+51467 Void|imb~|0|||||#6fa8ff|Rouba mana
+51462 Strike|imb~|0|||||#ffd36a|Dano crítico
+35901 Diamond Arrow|mun|0|P||||#c9f3ff #ffffff|Físico
+53169 Firestorm Arrow|mun|0|P||||#ff8250 #ffd36a|Fogo
+53171 Froststorm Arrow|mun|0|P||||#8fdcff #ffffff|Gelo
+53172 Thunderstorm Arrow|mun|0|P||||#c39bff #f3e6ff|Energia
+35902 Spectral Bolt|mun|0|P||||#9ff0e0 #ffffff|Virote
+3161 Avalanche Rune|runa|0|||||#8fdcff|Gelo em área
+3202 Thunderstorm Rune|runa|0|||||#c39bff|Energia em área
+3191 Great Fireball Rune|runa|0|||||#ff8250|Fogo em área
+3175 Stone Shower Rune|runa|0|||||#8fd05c|Terra em área
+3155 Sudden Death Rune|runa|0|||||#a7a9c9|Morte, um alvo
+3180 Magic Wall Rune|runa|0|||||#ffe08a|Fecha a passagem
+3156 Wild Growth Rune|runa|0|||||#6cc14b|Fecha a passagem
+23375 Supreme Health Potion|poc|0|K||||#ff4d5e|Vida
+7643 Ultimate Health Potion|poc|0|K||||#e8485a|Vida
+23374 Ultimate Spirit Potion|poc|0|PM||||#c77dff|Vida e mana
+7642 Great Spirit Potion|poc|0|PM||||#b06ae0|Vida e mana
+23373 Ultimate Mana Potion|poc|0|SD||||#4d8cff|Mana
+238 Great Mana Potion|poc|0|SD||||#5f9cff|Mana
+7440 Mastermind Potion|poc|0|SD||||#7de0a0|Mais magic level
+7443 Bullseye Potion|poc|0|P||||#ffd36a|Mais distance
+7439 Berserk Potion|poc|0|K||||#ff9a4d|Mais skill`.split('\n').map(l=>{const[x,c,lv,v,pr,s,q,cor='',w]=l.split('|'),k=x.indexOf(' '),id=+x.slice(0,k),n=x.slice(k+1),p={};
  for(const x of pr.split(' ').filter(Boolean)){const e=x[0],k=+x.slice(1);if(e==='*')for(const z of ORD)p[z]=k;else p[LE[e]]=k}
- const[a,b,f]=(cor||'').split(' ');return{n,c:c.replace(/[!~]/,''),ap:c.endsWith('!'),so:c.endsWith('~'),l:+lv,v:v?[...v].map(x=>({K:'EK',P:'RP',S:'MS',D:'ED',M:'EM'})[x]):null,p,s,q,a,b,f,w:w||''}});
+ const[a,b,f]=(cor||'').split(' ');return{n,id,c:c.replace(/[!~]/,''),ap:c.endsWith('!'),so:c.endsWith('~'),l:+lv,v:v?[...v].map(x=>({K:'EK',P:'RP',S:'MS',D:'ED',M:'EM'})[x]):null,p,s,q,a,b,f,w:w||''}});
 // poção de cada classe
 const POC={EK:'Supreme Health Potion',RP:'Ultimate Spirit Potion',MS:'Ultimate Mana Potion',ED:'Ultimate Mana Potion',EM:'Ultimate Spirit Potion'};
 

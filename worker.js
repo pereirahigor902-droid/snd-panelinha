@@ -3,7 +3,7 @@
 const VOC = ['EK', 'RP', 'MS', 'ED', 'EM'], VG = [...VOC, 'LV'], MAX = 20;
 const REPO = 'pereirahigor902-droid/snd-panelinha';
 const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', gif: 'image/gif', png: 'image/png', jpg: 'image/jpeg', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8' };
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://static.tibia.com; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 class Erro extends Error { constructor(status, cod, msg) { super(msg); this.status = status; this.cod = cod; } }
 const json = (o, status = 200) => new Response(status === 204 ? null : JSON.stringify(o), { status, headers: { 'content-type': TIPOS.html.replace('text/html', 'application/json'), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
