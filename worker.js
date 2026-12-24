@@ -50,6 +50,8 @@ const abre = env => {
   if (!env.DB) throw new Erro(503, 'banco', 'O banco de dados ainda não foi ligado ao site.');
   return pronto ??= env.DB.batch(TABELAS.map(s => env.DB.prepare(s))).catch(e => { pronto = null; throw e; });
 };
+// site recém-criado ainda não tem as tabelas: cria e tenta de novo
+const comBanco = async (env, f) => { if (!env.DB) return abre(env); try { return await f() } catch (e) { if (!/no such table/i.test(e?.message || '')) throw e; await abre(env); return f() } };
 const MUDOU = "UPDATE meta SET v=CAST(v AS INTEGER)+1 WHERE k='v'";
 const lote = (env, ...q) => env.DB.batch([...q.map(([s, ...a]) => env.DB.prepare(s).bind(...a)), env.DB.prepare(MUDOU)]);
 const le = async (env, p) => { const r = await env.DB.prepare('SELECT d,u FROM docs WHERE p=?').bind(p).first(); return r ? { d: JSON.parse(r.d), u: r.u } : null; };
@@ -238,25 +240,41 @@ async function busca(env, nick) {
   const c = (await r.json())?.character?.character;
   return c?.name && c.level > 0 ? { nick: txt(c.name, 30), voc: VT[String(c.vocation).toLowerCase().split(' ').pop()] || '', lvl: int(c.level, 1, 9999), mundo: txt(c.world, 20) } : null;
 }
-// quem está online num mundo, com o level de agora; null quando o Tibia não respondeu
-async function online(env, w) {
+// quem destes nicks está online num mundo, com o level de agora; null quando o Tibia não respondeu.
+// Procura os nicks direto no texto, para gastar pouco: a lista tem centenas de pessoas. Se o formato mudar, lê do jeito comum
+async function online(env, w, nicks) {
   try {
-    const r = await API(env, 'world/', w), l = r.ok && (await r.json())?.world?.online_players;
+    const r = await API(env, 'world/', w);
+    if (!r.ok) return null;
+    const s = await r.text();
+    if (/"online_players"\s*:\s*\[\s*\{\s*"name"\s*:\s*"[^"]*"\s*,\s*"level"\s*:\s*\d/.test(s)) {
+      const x = new RegExp('"name"\\s*:\\s*"(' + nicks.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')"\\s*,\\s*"level"\\s*:\\s*(\\d+)', 'gi');
+      return new Map([...s.matchAll(x)].map(m => [m[1].toLowerCase(), int(m[2], 1, 9999)]));
+    }
+    const l = JSON.parse(s)?.world?.online_players;
     return Array.isArray(l) && l.length ? new Map(l.map(p => [String(p.name).toLowerCase(), int(p.level, 1, 9999)])) : null;
   } catch { return null }
 }
 // Atualiza os levels. A página do personagem só muda quando a pessoa sai do jogo; a lista de quem está online mostra o level de agora.
 // Para cada nick o banco guarda [mundo, visto online, página lida, último level certo], e quem passou do último level certo ganha um aviso.
 async function niveis(env, todosOs) {
-  const agora = Date.now(), MIN = 6e4, fut = new Set((await todos(env, 'claims')).filter(c => c.e > agora).map(c => c.id)), q = [];
-  for (const m of await todos(env, 'members')) for (const n of new Set([m.nick, ...Object.entries(obj(m.r)).filter(([k, r]) => r && fut.has(k) && !igual(r.n, m.nick)).map(([, r]) => r.n)])) q.push({ id: m.id, n, k: n.toLowerCase(), l: igual(n, m.nick) ? m.lvl : pers(m.ch).find(c => igual(c.n, n))?.l });
+  const agora = Date.now(), MIN = 6e4, DOCS = 'SELECT p,d,u FROM docs WHERE p>=? AND p<?';
+  const [cs, me, mt] = await env.DB.batch([env.DB.prepare(DOCS).bind('claims/', 'claims0'), env.DB.prepare(DOCS).bind('members/', 'members0'), env.DB.prepare("SELECT v FROM meta WHERE k='tibia'")]);
+  const fut = new Set(cs.results.filter(r => JSON.parse(r.d).e > agora).map(r => r.p.slice(7))), ms = {}, q = [];
+  for (const r of me.results) {
+    const m = JSON.parse(r.d), id = r.p.slice(8), velho = (Array.isArray(m.up) ? m.up : []).some(e => agora - e.t >= 15 * 864e5);
+    ms[id] = { d: m, t: r.d, u: r.u };
+    for (const n of new Set([m.nick, ...Object.entries(obj(m.r)).filter(([k, x]) => x && fut.has(k) && !igual(x.n, m.nick)).map(([, x]) => x.n)])) q.push({ id, n, k: n.toLowerCase(), l: igual(n, m.nick) ? m.lvl : pers(m.ch).find(c => igual(c.n, n))?.l, velho });
+  }
+  if (!q.length) return { n: 0, ok: 0, nao: [] };
   let antes = {};
-  try { antes = obj(JSON.parse((await env.DB.prepare("SELECT v FROM meta WHERE k='tibia'").first())?.v || '{}')) } catch { }
-  const st = {}, on = {}, novo = {}, nao = [], pag = [];
+  try { antes = obj(JSON.parse(mt.results[0]?.v || '{}')) } catch { }
+  const st = {}, on = {}, novo = {}, nao = [], pag = [], nicks = [...new Set(q.map(x => x.k))];
   let ok = 0;
   for (const x of q) st[x.k] = Array.isArray(antes[x.k]) ? [...antes[x.k]] : ['', 0, 0, 0];
-  await Promise.all([...new Set(q.map(x => st[x.k][0]).filter(Boolean))].slice(0, 5).map(async w => { on[w] = await online(env, w) }));
-  const vale = (x, l) => { ok++; (novo[x.id] ??= []).push([x.n, l, st[x.k][3]]) };
+  await Promise.all([...new Set(q.map(x => st[x.k][0]).filter(Boolean))].slice(0, 5).map(async w => { on[w] = await online(env, w, nicks) }));
+  // só mexe no cadastro quando algo muda
+  const vale = (x, l) => { ok++; if (l !== x.l || l !== st[x.k][3] || x.velho) (novo[x.id] ??= []).push([x.n, l, st[x.k][3]]) };
   for (const x of q) {
     const [w, visto, lida, certo] = st[x.k], l = on[w]?.get(x.k);
     if (l) { st[x.k][1] = agora; vale(x, l); }
@@ -274,10 +292,9 @@ async function niveis(env, todosOs) {
     } catch { }
   }));
   let mudou = false;
+  const muda = [];
   for (const id in novo) {
-    const o = await le(env, 'members/' + id);
-    if (!o) continue;
-    const d = { ...o.d, ch: pers(o.d.ch) };
+    const o = ms[id], d = { ...o.d, ch: pers(o.d.ch) };
     let up = Array.isArray(d.up) ? d.up : [];
     for (const [n, l, de] of novo[id]) {
       const meu = igual(n, d.nick), c = d.ch.find(c => igual(c.n, n)), v = meu ? d.voc : c?.v;
@@ -289,16 +306,18 @@ async function niveis(env, todosOs) {
     up = up.filter(e => agora - e.t < 15 * 864e5).slice(0, 6);
     if (up.length) d.up = up; else delete d.up;
     const t = JSON.stringify(d);
-    if (t !== JSON.stringify(o.d) && (await env.DB.prepare('UPDATE docs SET d=?,u=u+1 WHERE p=? AND u=?').bind(t, 'members/' + id, o.u).run()).meta.changes) mudou = true;
+    if (t !== o.t) muda.push([id, env.DB.prepare('UPDATE docs SET d=?,u=u+1 WHERE p=? AND u=?').bind(t, 'members/' + id, o.u)]);
   }
+  // se a pessoa mexeu no próprio cadastro bem nessa hora, o avanço dela fica para a próxima rodada
+  if (muda.length) (await env.DB.batch(muda.map(x => x[1]))).forEach((r, i) => { if (r.meta.changes) mudou = true; else for (const [n, , de] of novo[muda[i][0]]) st[n.toLowerCase()][3] = de; });
   // quem está online agora; se a lista de um mundo não veio, a última vista vale por 15 min
   const lig = new Set();
   for (const x of q) { const s = st[x.k], w = on[s[0]]; if (w?.has(x.k)) s[1] = agora; if (w ? w.has(x.k) : agora - s[1] < 15 * MIN) lig.add(x.k); }
   const nota = (k, v) => env.DB.prepare('INSERT INTO meta(k,v) VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind(k, v), t = JSON.stringify(st), g = [];
-  if (t !== JSON.stringify(antes)) g.push(nota('tibia', t));
+  if (t !== mt.results[0]?.v) g.push(nota('tibia', t));
   if (Object.values(on).some(Boolean)) g.push(nota('online', JSON.stringify({ t: agora, n: [...lig] })));
+  if (mudou) g.push(env.DB.prepare(MUDOU));
   if (g.length) await env.DB.batch(g);
-  if (mudou) await lote(env);
   return { n: q.length, ok, nao };
 }
 
@@ -329,8 +348,7 @@ async function bytes(req, max) {
 }
 async function corpo(req, max) { try { return obj(JSON.parse(new TextDecoder().decode(await bytes(req, max)))); } catch (e) { if (e instanceof Erro) throw e; throw new Erro(400, 'dados', 'Pedido inválido.'); } }
 async function api(req, env, url) {
-  await abre(env);
-  const r = url.pathname.slice(5), w = await quem(req, env), post = req.method === 'POST';
+  const r = url.pathname.slice(5), w = await comBanco(env, () => quem(req, env)), post = req.method === 'POST';
   if (r === 'tudo' && req.method === 'GET') {
     if (w.vazio) return json({ v: 0, vazio: true, eu: null, docs: { claims: {}, members: {}, mobs: {} } });
     if (!w.ok) { if (w.errou) await freia(env, 'cv:' + await rede(req), 40, 9e5); throw new Erro(403, 'convite', w.errou ? 'Este convite não vale mais. Peça o link novo ao líder.' : 'Abra o site pelo link de convite da guild.'); }
@@ -408,7 +426,7 @@ const saida = {
     const url = new URL(req.url);
     try {
       if (url.pathname.startsWith('/api/')) return await api(req, env, url);
-      if (url.pathname.startsWith('/foto/')) { await abre(env); return await foto(req, env, null, url); }
+      if (url.pathname.startsWith('/foto/')) return await comBanco(env, () => foto(req, env, null, url));
       return await pagina(req, env, url);
     } catch (e) {
       if (e instanceof Erro) return json({ erro: e.cod, msg: e.message }, e.status);
@@ -417,6 +435,6 @@ const saida = {
     }
   },
   // de 5 em 5 minutos: levels e quem está online
-  async scheduled(ev, env) { await abre(env); await niveis(env); }
+  async scheduled(ev, env) { await comBanco(env, () => niveis(env)); }
 };
 export { saida as default };
