@@ -109,7 +109,7 @@ const ldB=(c,r=roster(c))=>!boss()||c.e<=Date.now()?'':`<div class="lb"><div cla
 const emb=n=>{const w=n.replace(/[^\p{L}\d ]/gu,' ').split(' ').filter(x=>x&&!/^(de|do|da|e|of|the|and)$/i.test(x)),i=(w.length>1?w[0][0]+w[1][0]:n.slice(0,2)).toUpperCase(),h=[...n].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);return `<svg viewBox="0 0 30 30" role="img" aria-label="${esc(n)}"><path d="M0 0H30V30H0Z" fill="hsl(${h} 45% 24%)"/><path d="M0 30L30 0V30Z" fill="hsl(${h} 55% 31%)"/><text x="15" y="20" text-anchor="middle" font-size="13.500" font-weight="700" font-family="Chakra Petch,Inter,sans-serif" fill="#fff">${esc(i)}</text></svg>`};
 const sym=n=>!SYM[n]?emb(n):`<svg viewBox="-3 -3 30 30" role="img" aria-label="${esc(n)}"><path d="M-3-3H27V27H-3Z" fill="${SYM[n][0]}"/>${SYM[n][1]}</svg>`;
 const OFI='https://static.tibia.com/images/',RUIM=new Set(),MBS=new Set([...Object.keys(MOBS),...[...HUNTS,...CAT].flatMap(m=>m.mb||[])]),ofi=u=>SRV&&!RUIM.has(OFI+u)?OFI+u:'';
-const inner=n=>{const f=img(n)||(MBS.has(n)?ofi(`library/${key(n)}.gif`):'');return f?`<img src="${f}" alt="${esc(n)}" data-n="${esc(n)}"${f.startsWith(OFI)?' loading="lazy"':''}>`:sym(n)};
+const inner=n=>{const f=img(n)||(MBS.has(n)?ofi(`library/${RACA[n]||key(n)}.gif`):'');return f?`<img src="${f}" alt="${esc(n)}" data-n="${esc(n)}"${f.startsWith(OFI)?' loading="lazy"':''}>`:sym(n)};
 const thumbs=m=>`<div class="ph">${mobs(m).slice(0,7).map(n=>`<span class="pic s" title="${esc(n)}">${inner(n)}</span>`).join('')}</div>`;
 const els=a=>`<span class="dl" style="display:inline-flex">${a.map(e=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]}</span>`).join('')}</span>`;
 // amplia o desenho dentro da foto, tirando a sobra transparente
