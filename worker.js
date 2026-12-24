@@ -3,7 +3,7 @@
 const VOC = ['EK', 'RP', 'MS', 'ED', 'EM'], VG = [...VOC, 'LV'], MAX = 20;
 const REPO = 'pereirahigor902-droid/snd-panelinha';
 const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', gif: 'image/gif', png: 'image/png', jpg: 'image/jpeg', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8' };
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://static.tibia.com; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://static.tibia.com https://outfit-images.ots.me https://outfit-images-oracle.ots.me; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 class Erro extends Error { constructor(status, cod, msg) { super(msg); this.status = status; this.cod = cod; } }
 const json = (o, status = 200) => new Response(status === 204 ? null : JSON.stringify(o), { status, headers: { 'content-type': TIPOS.html.replace('text/html', 'application/json'), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -48,6 +48,14 @@ function guia(d) {
 const resp = x => x && /^[vtn]$/.test(x.s) ? { s: x.s, t: Math.min(Date.now(), int(x.t, 0, 9e15)), n: txt(x.n, 30) || '?', v: VOC.includes(x.v) ? x.v : 'EK', l: int(x.l, 0, 9999) } : null;
 const pers = a => (Array.isArray(a) ? a : []).filter(c => c && VOC.includes(c.v) && txt(c.n, 30)).slice(0, 6).map(c => ({ n: txt(c.n, 30), v: c.v, l: int(c.l, 0, 9999) }));
 const igual = (a, b) => a.toLowerCase() === b.toLowerCase();
+// outfit de cada personagem: número (i), addons (a), as 4 cores (c) e a montaria (m). Só dos personagens da pessoa; null tira
+const roupa = o => { const i = int(o?.i, 0, 65535); return i ? { i, a: int(o.a, 0, 3), c: [0, 1, 2, 3].map(k => int(o.c?.[k], 0, 132)), m: int(o.m, 0, 65535) } : null; };
+const roupas = (velhas, novas, m) => {
+  const seus = new Set([m.nick, ...pers(m.ch).map(c => c.n)].map(n => n.toLowerCase())), of = { ...obj(velhas) };
+  for (const [k, o] of Object.entries(obj(novas)).slice(0, 12)) of[txt(k, 30).toLowerCase()] = o;
+  const l = Object.entries(of).map(([k, o]) => [k, roupa(o)]).filter(([k, o]) => o && seus.has(k));
+  if (l.length) m.of = Object.fromEntries(l); else delete m.of;
+};
 
 // ---------- banco
 let pronto;
@@ -128,6 +136,7 @@ async function entrar(req, env, w) {
     const r = {};
     for (const [k, o] of Object.entries(obj(x?.r))) if (o) r[k] = { ...o, n: nick, v: o.v === x.voc ? voc : o.v, l: lvl || o.l };
     const d = { nick, voc, lvl: lvl || x?.lvl || 0, ch: [{ n: nick, v: voc, l: lvl || x?.lvl || 0 }, ...pers(x?.ch).filter(c => !igual(c.n, nick))].slice(0, 6), r, at: x?.at || agora, ...(novo || x?.own ? { own: true } : {}), ...(cargo(x) && !x.own ? { cg: cargo(x) } : {}), ...(x?.up ? { up: x.up } : {}), ...(x?.mo ? { mo: x.mo } : {}) };
+    roupas(x?.of, null, d);
     const sal = rnd(16);
     q.push(['DELETE FROM contas WHERE nick=? AND id<>?', nick, id], ['INSERT INTO contas(id,nick,sal,pin,fora) VALUES(?1,?2,?3,?4,0) ON CONFLICT(id) DO UPDATE SET nick=?2,sal=?3,pin=?4,fora=0', id, nick, sal, await trava(pin, sal)],
       ['INSERT INTO docs(p,d) VALUES(?1,?2) ON CONFLICT(p) DO UPDATE SET d=?2,u=u+1', 'members/' + id, JSON.stringify(d)]);
@@ -194,6 +203,7 @@ async function grava(req, env, w) {
       if ((await todos(env, 'members')).some(m => igual(m.nick, nick))) throw new Erro(409, 'nick', 'Já tem alguém com esse nick na lista.');
       n = { nick, voc: d.voc, lvl: int(d.lvl, 0, 9999), ch: pers(d.ch), at: int(d.at, 0, 9e15) || Date.now(), r: {}, ...(c ? {} : { manual: true }), ...(d.own !== true && cargo(d) && (x.lider || (x.alto && cargo(d) === 'adm')) ? { cg: cargo(d) } : {}) };
       for (const [k, v] of Object.entries(obj(d.r)).slice(0, 400)) { const r = resp(v); if (ID.test(k) && r) n.r[k] = r; }
+      roupas(d.of, null, n);
       if (c) extra.push(['UPDATE contas SET fora=0 WHERE id=?', id]);
     } else {
       n = { ...o.d, r: { ...obj(o.d.r) } };
@@ -210,6 +220,7 @@ async function grava(req, env, w) {
         if ('ch' in d) n.ch = pers(d.ch);
       }
       if ('lvl' in d && !meu && n.manual) { n.lvl = int(d.lvl, 0, 9999); n.ch = [{ n: n.nick, v: n.voc, l: n.lvl }]; }
+      if ('of' in d || 'ch' in d || 'nick' in d) roupas(o.d.of, d.of, n);
       if ('cg' in d && !meu) {
         soAlto(x, o.d);
         if (!['adm', 'vice', null, ''].includes(d.cg) || n.manual || (d.cg === 'vice' && !x.lider)) throw new Erro(403, 'negado', n.manual ? 'Só quem tem cadastro pode ter cargo.' : 'Só o líder escolhe os vices.');
@@ -259,7 +270,7 @@ async function busca(env, nick) {
   if (r.status === 404) return null;
   if (!r.ok) throw new Erro(502, 'tibia', 'O Tibia não respondeu agora. Tente de novo daqui a pouco.');
   const g = (await r.json())?.character, c = g?.character;
-  return c?.name && c.level > 0 ? { nick: txt(c.name, 30), voc: VT[String(c.vocation).toLowerCase().split(' ').pop()] || '', lvl: int(c.level, 1, 9999), mundo: txt(c.world, 20), mortes: mortes(g.deaths) } : null;
+  return c?.name && c.level > 0 ? { nick: txt(c.name, 30), voc: VT[String(c.vocation).toLowerCase().split(' ').pop()] || '', lvl: int(c.level, 1, 9999), mundo: txt(c.world, 20), sexo: c.sex === 'female' ? 'f' : 'm', mortes: mortes(g.deaths) } : null;
 }
 // quem destes nicks está online num mundo, com o level de agora; null quando o Tibia não respondeu.
 // Procura os nicks direto no texto, para gastar pouco: a lista tem centenas de pessoas. Se o formato mudar, lê do jeito comum

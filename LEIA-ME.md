@@ -3,6 +3,7 @@
 Site da guild para marcar hunts, escolher quantas pessoas vão, confirmar presença e receber aviso com som.
 De 5 em 5 minutos ele lê no Tibia (API pública TibiaData) o level de cada um, quem está online e quem morreu. A aba Loot divide o loot a partir do texto do Party Hunt.
 Ao marcar uma hunt, a lista já traz o guia de cada classe: com o que bater, o que mais dá dano e o que levar. Líder, vice e ADM podem ajustar o guia, criar o de uma hunt nova e colocar a foto de cada item.
+Em Meu outfit, cada um cola o código que o próprio Tibia copia (Customise Character, botão Copy (all)) e o personagem aparece igual em todo o site: outfit, addons, cores e montaria. Também dá para escolher um por um.
 Roda de graça no Cloudflare: um Worker entrega as páginas e o banco D1 guarda hunts, membros e presença.
 
 - `site/`: as páginas, os estilos e as imagens
@@ -14,6 +15,7 @@ Hunts, nicks e PINs ficam só no banco do Cloudflare, nunca neste repositório.
 
 Tibia é marca da CipSoft GmbH. Este é um site de fã, sem ligação com a CipSoft.
 As fotos dos mobs e dos itens são mostradas direto do servidor oficial (static.tibia.com), sem cópia aqui. Se uma faltar, entra um desenho próprio do site.
+Os outfits com as cores de cada um vêm do gerador público outfit-images.ots.me. Se ele cair, aparece a foto oficial nas cores de fábrica.
 
 ## Trocar a versão do site
 1. Suba as mudanças para o GitHub e copie o código do commit (40 letras e números).
