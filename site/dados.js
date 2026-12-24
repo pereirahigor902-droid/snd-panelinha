@@ -1,4 +1,4 @@
-// Dados das hunts, conferidos em 24/12/2026. Mobs, dano e quanto cada elemento bate: TibiaStats. Elemento de cada classe: TibiaPal. Resistência dos mobs e itens: TibiaWiki BR.
+// Dados das hunts, conferidos em 24/12/2026. Mobs, dano e quanto cada elemento bate: TibiaStats. Elemento de cada classe: TibiaPal. Resistência, golpes dos mobs e itens: TibiaWiki BR. O que bate em 3 hunts e a região no quadro: Hunt Stats da Blackout no TibiaKaiser.
 // Elementos, na ordem usada em MOBS.r
 const ELEM={fisico:['Físico','#cfd9e6'],terra:['Terra','#8fd05c'],fogo:['Fogo','#ff8250'],morte:['Morte','#a7a9c9'],energia:['Energia','#c39bff'],sagrado:['Sagrado','#ffe08a'],gelo:['Gelo','#8fdcff'],dreno:['Dreno de vida','#f0719a'],afoga:['Afogamento','#5cc9c0']};
 const ORD=['fisico','terra','fogo','morte','energia','sagrado','gelo'];
@@ -33,11 +33,13 @@ const MOBS={
 // Por hunt e andar: m = quantos mobs de cada tipo; k = classe: [elementos, dica, fonte, munição ou runa]
 // u = página no TibiaStats; d = de onde vem o dano (%); b = quanto cada elemento bate a mais ou a menos ali (%)
 // md = dano medido em hunts reais no HuntAnalyser (lido em 22/12/2026); p = andar que abre primeiro; lv e lp = menor level no TibiaPal, solo e em PT
+// dw = o dano é conta com os golpes na TibiaWiki BR (maior golpe de cada elemento, por mob), pesada por: n = quantos nascem ali, k = quantos a Blackout mata por hora, i = cada mob valendo igual
 // fonte: g = guia do TibiaPal, m = guia mais a conta das resistências, c = conta das resistências, t = conta do TibiaStats
 const DV='Divine Barrage e Divine Caldera';
 const AVA=['Avalanche Rune','Great Fireball Rune'];
 const ALM={EK:[['fogo','gelo'],'Arma ou imbuement de fogo, como no guia. Gelo bate igual.','m'],RP:[['sagrado','fogo'],DV+', com Firestorm Arrow.','g',['Firestorm Arrow']],MS:[['fogo'],'Morte não faz dano nenhum nas almas.','g'],ED:[['gelo','fogo'],'Avalanche e Forked Glacier. Great Fireball bate igual.','t',AVA],EM:[['energia','terra'],'Os dois batem quase igual.','t']};
 const ALG={...ALM,EK:[['fogo'],'Gelo bate igual nas almas, mas quase nada no Grim Reaper.','g'],ED:[['fogo','gelo'],'Great Fireball pega em todos. Avalanche e Forked Glacier batem igual nas almas, mas quase nada no Grim Reaper.','c',AVA],EM:[['terra','energia'],'O guia usa terra. No Grim Reaper, energia bate mais.','m']};
+const DWO='O Dworc Shadowstalker ficou fora da conta: a TibiaWiki BR diz que ele bate de físico e morte, mas não diz quanto.';
 const NEE={EK:[['gelo','terra','fogo'],'Os três batem quase igual.','g'],RP:[['fisico'],'Diamond Arrow e Ethereal Barrage.','g',['Diamond Arrow']],MS:[['fogo'],'Morte bate bem menos aqui.','g'],ED:[['terra','gelo'],'Alterne Forked Thorns e Forked Glacier.','g'],EM:[['terra'],'Arma ou imbuement de terra.','g']};
 const GAZ='Fogo não: o Gazer nasce aqui e devolve.';
 const HUNTS=[
@@ -68,8 +70,8 @@ const HUNTS=[
   EM:[['terra','energia'],'O guia usa terra, que só volta no Ripper, e ele é pouco aqui. Energia não volta.','m']},
   md:[{n:'Na frente, bloqueando',s:'2 hunts de Knight',v:{fisico:35,gelo:16,morte:13,fogo:13,dreno:10,energia:7,terra:6}},{n:'Atrás, à distância',s:'1 hunt de Druid',v:{gelo:38,dreno:21,fogo:13,energia:11,morte:7,terra:5,fisico:5}}]}]},
 {re:/norcf/i,t:'Norcferatu',c:'Yalahar',p:'Norcferatu Heartless',lv:500,fl:[
- {n:'West',x:/west/i,lv:600,lp:400,u:'norcferatu-dungeons',m:{'Norcferatu Heartless':43,'Norcferatu Nightweaver':40,'Orclops Bloodbreaker':40,'Gloom Maw':37,'Varg':37,'Dworc Shadowstalker':32},d:'F41D26M25E5T4',b:'O4G4T4S0E-2F-4M-29',k:NEE},
- {n:'East',x:/east/i,lv:600,lp:400,u:'norcferatu-dungeons-east',m:{'Dworc Shadowstalker':72,'Gloom Maw':50,'Orclops Bloodbreaker':47,'Norcferatu Heartless':15,'Norcferatu Nightweaver':12,'Varg':7},d:'D52F29M13T6E1',b:'O5G4E3T2S1F-4M-32',k:NEE},
+ {n:'West',x:/west/i,lv:600,lp:400,u:'norcferatu-dungeons',m:{'Norcferatu Heartless':43,'Norcferatu Nightweaver':40,'Orclops Bloodbreaker':40,'Gloom Maw':37,'Varg':37,'Dworc Shadowstalker':32},d:'F46M31D12E6T4',dw:'n',av:DWO,b:'O4G4T4S0E-2F-4M-29',k:NEE},
+ {n:'East',x:/east/i,lv:600,lp:400,u:'norcferatu-dungeons-east',m:{'Dworc Shadowstalker':72,'Gloom Maw':50,'Orclops Bloodbreaker':47,'Norcferatu Heartless':15,'Norcferatu Nightweaver':12,'Varg':7},d:'F44D23M22T9E2',dw:'n',av:DWO+' Ele é o que mais nasce deste lado.',b:'O5G4E3T2S1F-4M-32',k:NEE},
  {n:'Castelo',x:/fort|castel/i,lv:500,u:'norcferatu-fortress',m:{'Norcferatu Heartless':62,'Norcferatu Nightweaver':54,'Varg':40,'Gloom Maw':20,'Orclops Bloodbreaker':17,'Dworc Shadowstalker':12},d:'F48M33D12E5T2',b:'T5G4O3S0F-5E-5M-28',k:{...NEE,EK:[['terra','gelo'],'Fogo fica logo atrás.','g']},md:[{n:'',s:'4 hunts no castelo',v:{fisico:46,morte:33,terra:16,dreno:5}}]}]},
 {re:/falcon/i,t:'Falcon Bastion',c:'Edron',p:'Falcon Knight',lv:400,lp:300,fl:[
  {n:'',u:'falcon-bastion',m:{'Falcon Knight':26,'Falcon Paladin':22},d:'F41E22T21S15',b:'S10O0G0E0T0F-21M-50',k:{
@@ -79,11 +81,11 @@ const HUNTS=[
   ED:[['terra','gelo'],'Forked Thorns e Forked Glacier batem igual.','g'],
   EM:[['energia','terra'],'Os dois batem igual.','g']},md:[{n:'',s:'3 hunts',v:{fisico:62,energia:24,terra:9,sagrado:5}}]}]},
 {re:/((alminha|flims).*(port|hope))|netherworld/i,t:'Alminha de Port Hope',c:'Port Hope',p:'Flimsy Lost Soul',lv:400,fl:[
- {n:'',u:'netherworld',m:{'Flimsy Lost Soul':60,'Mean Lost Soul':53,'Freakish Lost Soul':18},d:'F64M14E12D11',b:'S27O0G0E-26T-27F-53M-100',k:ALM}]},
+ {n:'',u:'netherworld',m:{'Flimsy Lost Soul':60,'Mean Lost Soul':53,'Freakish Lost Soul':18},d:'M28D26F25E22',dw:'n',b:'S27O0G0E-26T-27F-53M-100',k:ALM}]},
 {re:/((alminha|flims).*ven)|brain ground/i,t:'Alminha de Venore',c:'Venore',p:'Mean Lost Soul',lv:300,fl:[
  {n:'Andar -1',lv:300,lp:250,u:'brain-grounds-1',m:{'Flimsy Lost Soul':26,'Grim Reaper':4},d:'M31F26E22D21',b:'S19O1G-9E-16T-23F-47M-97',k:ALG},
- {n:'Andar -2',lv:500,lp:250,u:'brain-grounds-2',m:{'Flimsy Lost Soul':18,'Mean Lost Soul':15,'Grim Reaper':2},d:'F57M18E13D12',b:'S24O1G-4T-21E-23F-51M-99',k:{...ALG,EK:[ALG.EK[0],ALG.EK[1],'t']}},
- {n:'Andar -3',lv:800,u:'brain-grounds-3',m:{'Mean Lost Soul':20,'Freakish Lost Soul':16,'Flimsy Lost Soul':1},d:'F98M1E1D1',b:'S34O0G0E-32T-42F-57M-100',av:'O físico parece alto demais: quando falta o dano de uma magia, o TibiaStats conta só quantos ataques existem.',k:{...ALM,EK:[['fogo','gelo'],'Arma ou imbuement de fogo ou de gelo. Os dois batem igual.','t'],MS:[['fogo'],ALM.MS[1],'t'],EM:[['energia'],'O Freakish quase não toma terra.','c']}}]}];
+ {n:'Andar -2',lv:500,lp:250,u:'brain-grounds-2',m:{'Flimsy Lost Soul':18,'Mean Lost Soul':15,'Grim Reaper':2},d:'M29F26D24E20',dw:'n',b:'S24O1G-4T-21E-23F-51M-99',k:{...ALG,EK:[ALG.EK[0],ALG.EK[1],'t']}},
+ {n:'Andar -3',lv:800,u:'brain-grounds-3',m:{'Mean Lost Soul':20,'Freakish Lost Soul':16,'Flimsy Lost Soul':1},d:'D29M26F24E21',dw:'n',b:'S34O0G0E-32T-42F-57M-100',k:{...ALM,EK:[['fogo','gelo'],'Arma ou imbuement de fogo ou de gelo. Os dois batem igual.','t'],MS:[['fogo'],ALM.MS[1],'t'],EM:[['energia'],'O Freakish quase não toma terra.','c']}}]}];
 for(const h of HUNTS)for(const f of h.fl)Object.assign(f,{ts:nu(f.d),b:nu(f.b),df:f.md||[{n:'',v:nu(f.d)}]});
 
 // cidade do Rashid por dia da semana (domingo = 0), muda no server save
@@ -93,37 +95,38 @@ const RASHID=['Carlin','Svargrond','Liberty Bay','Port Hope','Ankrahmun','Darash
 // '' = o TibiaPal não fala da classe ali, e o site usa a conta do TibiaStats
 const RPG={E:[['fisico'],'Diamond Arrow e Ethereal Barrage.',['Diamond Arrow']],D:[['sagrado','fisico'],'Divine Barrage, com Diamond Arrow.',['Diamond Arrow']],G:[['sagrado','gelo'],'Divine Barrage, com Froststorm Arrow.',['Froststorm Arrow']],O:[['sagrado','fogo'],'Divine Barrage, com Firestorm Arrow.',['Firestorm Arrow']]};
 const EDG={TG:[['terra','gelo'],'Forked Thorns e Forked Glacier.'],TF:[['terra','fogo'],'Forked Thorns e Great Fireball.',['Great Fireball Rune']],TS:[['terra'],'Forked Thorns e Stone Shower.',['Stone Shower Rune']],GA:[['gelo'],'Forked Glacier e Avalanche.',['Avalanche Rune']],GE:[['gelo','energia'],'Forked Glacier e Thunderstorm.',['Thunderstorm Rune']],GF:[['gelo','fogo'],'Forked Glacier e Great Fireball.',['Great Fireball Rune']],WG:[['gelo'],'Strong Ice Wave e Forked Glacier.']};
-// nome, como reconhecer, level solo, level em PT, Knight, Paladin, Sorcerer, Druid, Monk, e: c = cidade mais perto no mapa, mb = mobs (o primeiro é a capa), u = página no TibiaStats,
-// d = de onde vem o dano, b = quanto cada elemento bate, f = andares [nome, página, dano, bate, mobs], tp = dica própria da classe, av = aviso do dano, mu = de onde vêm os mobs quando não é o TibiaStats
+// nome, como reconhecer, level solo, level em PT, Knight, Paladin, Sorcerer, Druid, Monk, e: c = cidade ou região no quadro da Blackout (sem ela lá, a mais perto no mapa), mb = mobs (o primeiro é a capa), u = página no TibiaStats,
+// d = de onde vem o dano, b = quanto cada elemento bate, f = andares [nome, página, dano, bate, mobs], tp = dica própria da classe, av = aviso do dano, nd = o que se sabe do dano quando não há número, mu = de onde vêm os mobs quando não é o TibiaStats
+// bk = 'b' veio das hunts da Blackout: [número do respawn, quantas hunts]; bw = 'b' é a conta das resistências na TibiaWiki BR; dw = como nos andares de cima
 const CAT=[
 ['Cobra Bastion','cobra',400,300,'GOEM','E','M','GA','E',{c:'Ankrahmun',mb:'Cobra Assassin|Cobra Scout|Cobra Vizier',u:'cobra-bastion',d:'F48T46M5',b:'S2O0G0M0E-1F-9T-99'}],
 ['Azzilon Castle','azzi.*cast',450,400,'GE','E','E','TG','E',{c:'Edron',mb:'Gorger Inferniarch|Broodrider Inferniarch|Sineater Inferniarch',u:'azzilon-castle',d:'M44F31O25',b:'G10E7S5F2T-3M-12O-47'}],
-['Girtablilu (Ruins of Nuur)','girtab|nuur',500,0,'E','E','E','TG','E',{c:'Issavi',mb:'Girtablilu Warrior|Venerable Girtablilu',u:'ruins-of-nuur',d:'T57M28F15',b:'S14E13F0O0G0M-9T-14'}],
+['Girtablilu (Ruins of Nuur)','girtab|nuur',500,0,'E','E','E','TG','E',{c:'Issavi',mb:'Girtablilu Warrior|Venerable Girtablilu',u:'ruins-of-nuur',d:'T57M28F15',av:'Na TibiaWiki BR, o golpe mais forte do Girtablilu Warrior é o de morte: a terra pode estar alta demais.',b:'S14E13F0O0G0M-9T-14'}],
 ['Issavi Surface (Goannas)','issavi.*surf|goanna',500,400,'G','E','E','TG','E',{c:'Issavi',mb:'Adult Goanna|Young Goanna|Feral Sphinx|Manticore|Lamassu|Sphinx',u:'issavi-surface-linked',d:'T42F24O19S10E5',b:'G8E7M5F0S-6O-8T-12'}],
 ['Bashmu','bashmu',500,0,'G','E','M','TG','E',{c:'Issavi',mb:'Bashmu|Juvenile Bashmu',u:'bashmu',d:'E36T36F28',b:'S14G7M4O0F-3E-5T-14'}],
 ['Issavi Sphinx e Crypt Warden','sphinx|crypt warden',400,0,'M','E','M','TG','E',{c:'Issavi',mb:'Sphinx|Burning Gladiator|Crypt Warden|Black Sphinx Acolyte',u:'kilmaresh-catacombs',d:'F25O24T19S14E11M7',b:'G10S-4F-5E-5T-7M-9O-11'}],
 ['Issavi Sewers','issavi.*sewer',500,0,'G','G','','TG','T',{c:'Issavi',mb:'Burning Gladiator|Black Sphinx Acolyte|Priestess of the Wild Sun',u:'issavi-sewers',d:'O31F29T17M16E8',b:'S14G11T-5F-11E-11O-16M-46'}],
-['Issavi Ogres','ogre',500,0,'','D','E','WG','',{c:'Issavi',mb:'Ogre Ruffian|Ogre Rowdy|Ogre Sage'}],
+['Issavi Ogres','ogre',500,0,'','D','E','WG','',{c:'Issavi',mb:'Ogre Ruffian|Ogre Rowdy|Ogre Sage|Clomp',b:'G20E7S1O-11M-11F-21T-40',bk:[189,5],nd:'A TibiaWiki BR só lista ataque físico nestes mobs, sem dizer quanto.'}],
 ['Nagas de Marapur','naga',300,0,'TE','E','E','TG','T',{c:'Marapur',mb:'Naga Warrior|Makara|Naga Archer',u:'temple-of-the-moon-goddess',d:'F42D23G22M13',b:'S13T10E9F-4M-5O-11G-17',tp:{EM:'Arma ou imbuement de terra. Com Soulkamas, o guia troca para energia.'}}],
 ['Tartarugas de Marapur','turtle|tartaruga',275,0,'TEM','E','M','TS','T',{c:'Marapur',mb:'Two-Headed Turtle|Foam Stalker',u:'great-pearl-fan-reef',d:'F38D25E22G15',b:'T15M7E1F0S0G-42O-58'}],
-['Nimmersatt\'s Breeding Ground','nimmers',500,0,'T','E','E','TG','T',{c:'Zao',mb:'Dragolisk|Wardragon|Mega Dragon',u:'nimmersatts-breeding-ground',d:'F33O32M30G5',b:'T10S10E4G1M-5F-6O-35'}],
-['Winter Court','winter',275,200,'O','E','O','TF','T',{c:'Svargrond',mb:'Crazed Winter Vanguard|Crazed Winter Rearguard|Soul-Broken Harbinger|Arachnophobica',u:'court-of-winter',d:'G63F22M8E8',b:'O20S10T9F0E-2M-26G-36'}],
+['Nimmersatt\'s Breeding Ground','nimmers',500,0,'T','E','E','TG','T',{c:'Farmine',mb:'Dragolisk|Wardragon|Mega Dragon',u:'nimmersatts-breeding-ground',d:'F33O32M30G5',b:'T10S10E4G1M-5F-6O-35'}],
+['Winter Court','winter',275,200,'O','E','O','TF','T',{c:'Feyrist',mb:'Crazed Winter Vanguard|Crazed Winter Rearguard|Soul-Broken Harbinger|Arachnophobica',u:'court-of-winter',d:'G63F22M8E8',b:'O20S10T9F0E-2M-26G-36'}],
 ['Summer Court','summer',300,250,'G','E','M','TG','T',{c:'Feyrist',mb:'Crazed Summer Vanguard|Crazed Summer Rearguard|Insane Siren|Arachnophobica',u:'court-of-summer',d:'O59F25M8E8',b:'G19F5T0S-6E-12M-12O-36'}],
-['Otherworld','otherworld',300,0,'T','E','O','TS','T',{c:'Svargrond',mb:'Reality Reaver|Dread Intruder|Breach Brood|Sparkion',u:'otherworld',d:'E44F31D19M6',b:'T8S3F0O-11M-21G-30E-86'}],
+['Otherworld','otherworld',300,0,'T','E','O','TS','T',{mb:'Reality Reaver|Dread Intruder|Breach Brood|Sparkion',u:'otherworld',d:'E44F31D19M6',b:'T8S3F0O-11M-21G-30E-86'}],
 ['Deathlings','deathling',400,250,'TE','E','E','TS','ET',{c:'Gray Island',mb:'Deathling Scout|Deathling Spellsinger',u:'deathlings-gray-island',d:'F39S32T29',b:'E10T10F0S0M-10O-100G-100'}],
-['Carnisylvans','carnisy',400,0,'O','E','O','TG','',{c:'Edron',mb:'Hulking Carnisylvan|Dark Carnisylvan|Poisonous Carnisylvan',u:'forest-of-life',d:'F55T45',b:'O18G8F0S0E-5M-12T-18'}],
-['Weretigers','weretiger',250,0,'TO','E','O','TS','T',{c:'Ankrahmun',mb:'Weretiger|White Weretiger|Cunning Werepanther',u:'weretigers-2',d:'F64E36',b:'T20O18F3M3S-15G-30E-35'}],
-['Werecrocodiles','werecroc',300,0,'G','D','E','TG','E',{c:'Ankrahmun',mb:'Werecrocodile|Feral Werecrocodile|Werepanther',u:'werecrocodiles-1',d:'F49M26O18D6',b:'S20G18E7F-12T-12O-27M-35'}],
+['Carnisylvans','carnisy',400,0,'O','E','O','TG','',{c:'Issavi',mb:'Hulking Carnisylvan|Dark Carnisylvan|Poisonous Carnisylvan',u:'forest-of-life',d:'F55T45',b:'O18G8F0S0E-5M-12T-18'}],
+['Weretigers','weretiger',250,0,'TO','E','O','TS','T',{c:'Oskayaat',mb:'Weretiger|White Weretiger|Cunning Werepanther',u:'weretigers-2',d:'F64E36',b:'T20O18F3M3S-15G-30E-35'}],
+['Werecrocodiles','werecroc',300,0,'G','D','E','TG','E',{c:'Oskayaat',mb:'Werecrocodile|Feral Werecrocodile|Werepanther',u:'werecrocodiles-1',d:'F49M26O18D6',b:'S20G18E7F-12T-12O-27M-35'}],
 ['Werelions','werelion',200,0,'G','E','E','WG','E',{c:'Darashia',mb:'Werelion|Werelioness|White Lion',u:'werelions-2',d:'S36O33F31',b:'G24S2F0E0O-29T-43M-46'}],
 ['Iksupan Last Stand','iks.*last',275,0,'E','E','E','TG','E',{c:'Port Hope',mb:'Mitmah Seer|Mitmah Scout|Iks Yapunac',u:'iksupan-last-stand',d:'F40M36E24',b:'E12T3S-2M-3G-5F-7O-12'}],
 ['Iksupan Occupied Sanctuary','iks.*(occup|sanct)',300,0,'E','E','E','TG','E',{c:'Port Hope',mb:'Mitmah Seer|Mitmah Scout|Iks Yapunac',u:'iksupan-occupied-sanctuary',d:'F40M36E24',b:'E12T3S-2M-3G-5F-7O-12'}],
 ['Upper Roshamuul','upper.*rosh',400,0,'','E','E','GE','EF',{c:'Roshamuul',mb:'Retching Horror|Silencer|Terrorsleep|Feversleep|Frazzlemaw|Choking Fear',u:'upper-roshamuul',d:'F55D13O13A9M5T5',b:'S10E-2F-9G-10M-41O-45T-89',tp:{EM:'Energia do 400 ao 600 e físico daí em diante.'}}],
-['Roshamuul West','rosh.*west',250,250,'FG','E','','','F',{c:'Roshamuul',mb:'Frazzlemaw|Guzzlemaw|Silencer',mu:'https://tibiaroute.com/hunting-places/West-Roshamuul-RP'}],
+['Roshamuul West','rosh.*west',250,250,'FG','E','','','F',{c:'Roshamuul',mb:'Frazzlemaw|Guzzlemaw|Silencer|Sight of Surrender',d:'F63D37',dw:'k',b:'S12F-5G-9E-15O-17M-30T-49',bk:[296,178]}],
 ['Roshamuul Prison','prison',450,200,'FE','','','','F',{c:'Roshamuul',f:[['Andar -1','prison-1','F50E23D21T4M2','S8F-10G-14E-14M-26T-57O-88','Demon Outcast|Dark Torturer|Plaguesmith|Energy Elemental|Blightwalker|Nightmare'],['Andar -2','prison-2','F53D24E21T2','S8E-1G-3F-9M-21T-61O-88','Demon Outcast|Dark Torturer|Plaguesmith|Juggernaut']]}],
-['Roshamuul Mines','rosh.*mine|terrorsleep',300,0,'E','E','E','','E',{c:'Roshamuul',mb:'Feversleep|Terrorsleep',u:'roshamuul-mines',d:'F40A30D10M10T10',b:'S10E5G-5F-15O-35M-55T-100'}],
-['Oramond Catacombs','oramond.*cata',250,200,'F','E','','GF','F',{c:'Rathleton',mb:'Demon|Dark Torturer|Grim Reaper|Destroyer|Hellhound|Juggernaut',u:'oramond-catacombs',d:'F67D10M9O7E4T3',b:'S8G-4F-17M-22E-30T-40O-62'}],
-['Oramond Mountain Hideout','hideout',400,0,'E','D','E','','E',{c:'Rathleton',mb:'Undead Dragon|Fury|Dark Torturer|Betrayed Wraith|Lost Soul',mu:'https://tibiaroute.com/hunting-places/Oramond-Mountain-Hideout'}],
-['Oramond Fury','fury',250,0,'E','E','E','WG','E',{c:'Rathleton',mb:'Fury|Worm Priestess|Undead Dragon|Mooh\'Tah Warrior|Execowtioner|Spectre|Moohtant|Nightmare|Dark Torturer|Lost Soul|Betrayed Wraith',u:'oramond-fury-dungeon',d:'F46M17D12T11E7A3O3',b:'S3E-4F-8G-10M-39O-42T-52'}],
+['Roshamuul Mines','rosh.*mine|terrorsleep',300,0,'E','E','E','','E',{c:'Roshamuul',mb:'Feversleep|Terrorsleep',u:'roshamuul-mines',d:'F40A30D10M10T10',av:'A TibiaWiki BR só lista golpes de físico e morte nestes mobs: o afogamento pode estar alto demais.',b:'S10E5G-5F-15O-35M-55T-100'}],
+['Oramond Catacombs','oramond.*cata',250,200,'F','E','','GF','F',{c:'Oramond',mb:'Demon|Dark Torturer|Grim Reaper|Destroyer|Hellhound|Juggernaut',u:'oramond-catacombs',d:'F67D10M9O7E4T3',b:'S8G-4F-17M-22E-30T-40O-62'}],
+['Oramond Mountain Hideout','hideout',400,0,'E','D','E','','E',{c:'Oramond',mb:'Undead Dragon|Fury|Dark Torturer|Betrayed Wraith|Lost Soul',d:'F57M25D9T6O4',dw:'k',b:'S11F1E-5G-23M-66T-75O-100',bk:[427,34]}],
+['Oramond Fury','fury',250,0,'E','E','E','WG','E',{c:'Oramond',mb:'Fury|Worm Priestess|Undead Dragon|Mooh\'Tah Warrior|Execowtioner|Spectre|Moohtant|Nightmare|Dark Torturer|Lost Soul|Betrayed Wraith',u:'oramond-fury-dungeon',d:'F46M17D12T11E7A3O3',b:'S3E-4F-8G-10M-39O-42T-52'}],
 ['Floating Savants (MoTA)','savant|mota',400,0,'G','E','','TG','E',{c:'Thais',mb:'Floating Savant|Fury|Demon|Hellhound',u:'the-extension-site',d:'M27F22O22E19D9T1',b:'G5F1E-1T-3S-9M-25O-100'}],
 ['Warzone 1','(warzone|wz) ?1',400,0,'O','E','O','GF','F',{c:'Kazordoon',mb:'Armadile|Stone Devourer|Humongous Fungus|Hideous Fungus',u:'warzone-1',d:'F79T10D10',b:'O-2F-7G-21E-21S-21M-39T-100'}],
 ['Warzone 2','(warzone|wz) ?2',500,0,'G','D','E','GA','FE',{c:'Kazordoon',mb:'Magma Crawler|Weeper|Lava Golem|Lost Berserker',u:'warzone-2',d:'O56F23M15D6',b:'G0S0E-10F-11M-26O-82T-100'}],
@@ -136,9 +139,9 @@ const CAT=[
 ['Warzone 9','(warzone|wz) ?9',600,0,'','E','M','TG','T',{c:'Kazordoon',mb:'Cave Chimera|Tremendous Tyrant|Varnished Diremaw',u:'dwelling-of-the-forgotten',d:'G39S35F26',b:'T12M4F2O0S0G-10E-18'}],
 ['Azzilon Walls','azzi.*wall',400,0,'GE','E','','','E',{c:'Edron',mb:'Gorger Inferniarch|Broodrider Inferniarch|Sineater Inferniarch',u:'azzilon-castle',d:'M44F31O25',b:'G10E7S5F2T-3M-12O-47',av:'É a conta do castelo, que tem os mesmos três mobs.',mu:'https://tibiaroute.com/hunting-places/Azzilon-Walls'}],
 ['Azzilon Catacombs','azzi.*cata',600,600,'','E','M','TG','T',{c:'Edron',mb:'Hellhunter Inferniarch|Spellreaper Inferniarch|Brinebrute Inferniarch',u:'azzilon-catacombs',d:'F40M33E27',b:'T13M13O3S0G-8F-13E-43'}],
-['Onyx Massif','onyx',700,0,'MEG','E','EM','TG','E',{c:'Thais',mb:'Omega Bulwark|Omega Bastion|Omega Battler',u:'onyx-massif',b:'M9S9E7G6F-4T-6O-11'}],
-['Darkfire Gorge','darkfire',700,700,'MEG','E','M','TG','E',{c:'Thais',mb:'Omega Battler|Omega Bulwark|Omega Bastion|Omega Cinderflayer|Omega Moonbreaker',u:'darkfire-gorge',d:'F100',b:'M9S9E7G6F-5T-6O-11'}],
-['Bloodfire Gorge','bloodfire',800,500,'F','E','O','TG','F',{c:'Roshamuul',mb:'Raubritter Skirmisher|Raubritter Marksman|Raubritter Chastener',u:'bloodfire-gorge',d:'E37F24O24S15',b:'F16O11T10M0E-12S-15G-20'}],
+['Onyx Massif','onyx',700,0,'MEG','E','EM','TG','E',{c:'Bounac',mb:'Omega Bulwark|Omega Bastion|Omega Battler',u:'onyx-massif',d:'F36O35T20M9',dw:'i',b:'M9S9E7G6F-4T-6O-11'}],
+['Darkfire Gorge','darkfire',700,700,'MEG','E','M','TG','E',{c:'Bounac',mb:'Omega Battler|Omega Bulwark|Omega Bastion|Omega Cinderflayer|Omega Moonbreaker',u:'darkfire-gorge',d:'F40O30T24M5',dw:'i',b:'M9S9E7G6F-5T-6O-11'}],
+['Bloodfire Gorge','bloodfire',800,500,'F','E','O','TG','F',{c:'Isle of Ada',mb:'Raubritter Skirmisher|Raubritter Marksman|Raubritter Chastener',u:'bloodfire-gorge',d:'E37F24O24S15',b:'F16O11T10M0E-12S-15G-20'}],
 ['Bulltaur Lair','bulltaur',600,0,'T','E','M','TG','T',{c:'Venore',mb:'Bulltaur Brute|Bulltaur Forgepriest|Bulltaur Alchemist',u:'bulltaur-lair',d:'F34E25M16S13G13',b:'T13M5S5E2G-5O-8F-27'}],
 ['Ingol -3','ingol.*3',800,400,'','E','O','GA','F',{c:'Ingol',mb:'Boar Man|Liodile|Carnivostrich|Crape Man|Harpy|Rhindeer',u:'deeper-ingol',d:'F33E28M21D16T1',b:'S13G3F1O0M-3T-11E-18'}],
 ['Ingol','ingol(?!.*[345])',600,400,'','E','M','TG','F',{c:'Ingol',mb:'Crape Man|Rhindeer|Harpy|Carnivostrich',u:'ingol-surface',d:'F44E36T20',b:'M7O5G5S2F-4T-12E-13',av:'É a conta da superfície.'}],
@@ -146,12 +149,12 @@ const CAT=[
 ['Asura Citadel','citadel',500,0,'T','E','E','TG','T',{c:'Marapur',mb:'True Midnight Asura|True Frost Flower Asura|Winged Jaracal|Silverfrost Sentinel|Iceplume Strider',u:'asura-citadel',d:'F41G26M24D9',b:'T8F2E1O-1S-18M-23G-25'}],
 ['Asura Mirror','asura.*mirr',250,250,'EG','E','E','GE','E',{c:'Port Hope',mb:'Midnight Asura|Dawnfire Asura|Frost Flower Asura',u:'asura-mirror',d:'F49M25O12G8D6',b:'E7T7F4G-18S-18O-33M-64'}],
 ['Asura Palace','asura.*pal',200,130,'','E','E','GE','FE',{c:'Port Hope',mb:'Dawnfire Asura|Hellspawn|Midnight Asura|Frost Flower Asura',u:'asura-palace',d:'F38O36M18D8G1',b:'G3E2F1S-15T-22M-36O-53'}],
-['Candia','candia|nibble',200,0,'E','E','E','TG','E',{c:'Candia',mb:'Nibblemaw|Candy Horror|Honey Elemental|Fruit Drop|Sugar Cube Worker',u:'chocolate-mines',d:'M34T34F31',b:'E10S9G0O-5F-10T-11M-38'}],
+['Candia','candia|nibble',200,0,'E','E','E','TG','E',{c:'Feyrist',mb:'Nibblemaw|Candy Horror|Honey Elemental|Fruit Drop|Sugar Cube Worker',u:'chocolate-mines',d:'M34T34F31',b:'E10S9G0O-5F-10T-11M-38'}],
 ['Deep Desert','deep desert',500,0,'','E','E','TG','T',{c:'Darashia',mb:'Undead Elite Gladiator|Skeleton Elite Warrior|Sandcrawler',u:'deep-desert',d:'F77M12D11',b:'S5T2F0G0E-5O-22M-32'}],
-['Usurpers','usurper',500,0,'','E','M','TG','',{c:'Thais',mb:'Usurper Knight|Usurper Warlock|Usurper Archer',u:'bounac',d:'G40M31F29D1',b:'M13E0T0O-8F-12S-18G-22'}],
-['Crypt Warriors','crypt warrior',300,0,'','D','OE','TG','E',{c:'Edron',mb:'Crypt Warrior',u:'bounacean-lion',d:'F33D33M33',b:'S25O5E5F0G0T-5M-100'}],
-['Podzilla (Quaras)','podzilla|quara',800,0,'','E','E','TS','T',{c:'Oramond',mb:'Quara Looter|Quara Plunderer|Quara Raider',u:'quara-grotto',d:'D33G24F22M20',b:'E13T10F2M-7S-12O-20G-100'}],
-['Forsaken Crypt','forsaken',1000,0,'','E','M','TG','',{c:'Ab\'Dendriel',mb:'Roaming Dread|Cyclursus|Crypt Mage',u:'forsaken-crypt',b:'M13O4G4E4T4S1F0'}],
+['Usurpers','usurper',500,0,'','E','M','TG','',{c:'Bounac',mb:'Usurper Knight|Usurper Warlock|Usurper Archer',u:'bounac',d:'G40M31F29D1',b:'M13E0T0O-8F-12S-18G-22'}],
+['Crypt Warriors','crypt warrior',300,0,'','D','OE','TG','E',{c:'Edron',mb:'Crypt Warrior',u:'bounacean-lion',d:'F41M31D28',dw:'n',b:'S25O5E5F0G0T-5M-100'}],
+['Podzilla (Quaras)','podzilla|quara',800,0,'','E','E','TS','T',{c:'Podzilla Bottom',mb:'Quara Looter|Quara Plunderer|Quara Raider',u:'quara-grotto',d:'D33G24F22M20',b:'E13T10F2M-7S-12O-20G-100'}],
+['Forsaken Crypt','forsaken',1000,0,'','E','M','TG','',{c:'Ab\'Dendriel',mb:'Roaming Dread|Cyclursus|Crypt Mage',u:'forsaken-crypt',b:'M13O4G4E4T4S1F0',nd:'A TibiaWiki BR só lista morte e energia, do Crypt Mage, sem dizer quanto.'}],
 ['Feru Plague Seal','plague',500,500,'E','','','','E',{c:'Darashia',mb:'Grimeleech|Plaguesmith|Hellflayer|Defiler',u:'grounds-of-plague',d:'F36D33T13M12O6',b:'E4S4F0G-9O-26M-32T-61'}],
 ['Feru Pumin Seal','pumin',500,500,'E','E','E','','E',{c:'Darashia',mb:'Grimeleech|Spectre|Hellflayer|Vexclaw|Hand of Cursed Fate',u:'grounds-of-despair',d:'D34F33A14M11O7E2',b:'E5S1G-1O-20F-38T-62M-68'}],
 ['Feru Infernatil Seal','infernatil',600,500,'G','','','','E',{c:'Darashia',mb:'Hellfire Fighter|Vexclaw|Hellhound|Hellflayer|Fury|Grimeleech',u:'grounds-of-fire',d:'O38F27D15M10E6T3',b:'G8S1E-8F-15T-18M-18O-83'}],
@@ -160,28 +163,28 @@ const CAT=[
 ['Feru Mazoran','mazoran',600,500,'','E','E','GA','F',{c:'Darashia',mb:'Hellfire Fighter|Vexclaw|Hellhound|Hellflayer|Fury|Grimeleech',u:'grounds-of-fire',d:'O38F27D15M10E6T3',b:'G8S1E-8F-15T-18M-18O-83'}],
 ['Feru Undead Dragons','undead dragon',600,500,'','E','E','GE','FE',{c:'Darashia',mb:'Undead Dragon|Blightwalker|Hellflayer|Vexclaw',u:'grounds-of-undeath',d:'F32M21D19T17O10E1',b:'S21F1E-6G-9O-75T-76M-76'}],
 ['Ferumbras Way','feru.*way',600,0,'G','E','','','F',{c:'Darashia',mb:'Grimeleech|Vexclaw|Demon|Hellflayer',u:'hell-hub',d:'D32F31O15E12M9',b:'S6G4F-7E-12M-34T-37O-62'}],
-['Rattica -7','rattica',300,0,'TF','E','E','TG','FT',{c:'Thais',mb:'Greedcarrier Rat|Hoarder Rat|Giant Rat',mu:'https://tibia.gg/en/articles/winter-update-2026-guide'}],
-['Greed Dimension','greed',300,300,'EGM','E','M','WG','E',{c:'Thais',mb:'Greater Greed|Greedweaver|Greed Elemental',mu:'https://tibia.gg/en/articles/winter-update-2026-guide'}],
+['Rattica -7','rattica',300,0,'TF','E','E','TG','FT',{c:'Thais',mb:'Greedcarrier Rat|Hoarder Rat|Giant Rat',d:'F47E36M18',dw:'i',b:'F10T10O0E0M-25S-25G-25',bw:1,mu:'https://tibia.gg/en/articles/winter-update-2026-guide'}],
+['Greed Dimension','greed',300,300,'EGM','E','M','WG','E',{c:'Thais',mb:'Greater Greed|Greedweaver|Greed Elemental',d:'G42F34S23',dw:'i',b:'M12E12G12F0T-17O-17S-22',bw:1,mu:'https://tibia.gg/en/articles/winter-update-2026-guide'}],
 ['Lower Roshamuul','lower.*rosh',230,130,'FG','E','','','F',{c:'Roshamuul',mb:'Frazzlemaw|Silencer|Shock Head',u:'lower-roshamuul',d:'F58D35E6',b:'S9F-6G-10E-14M-23O-26T-48'}],
-['Secret Library (Fogo)','library.*(fogo|fire)',1000,500,'','','','','T',{c:'Isle of the Kings',mb:'Burning Book|Guardian of Tales|Ink Blob',u:'fire-library',d:'O46F32M13T10',b:'G9E1F0S0T-12M-12O-88'}],
-['Secret Library (Gelo)','library.*(gelo|ice)',1000,500,'','','','','T',{c:'Isle of the Kings',mb:'Icecold Book|Animated Feather|Squid Warden',u:'ice-library',d:'G66F34',b:'O13F0E0T0M0S0G-100'}],
-['Secret Library (Energia)','library.*energ',1000,500,'','','','','T',{c:'Isle of the Kings',mb:'Energetic Book|Knowledge Elemental|Brain Squid',u:'energy-library',d:'E44S34F22',b:'M10T5F0O0G0S-86E-100'}],
-['Secret Library (Terra)','library.*(terra|earth)',0,500,'','','','','',{c:'Isle of the Kings',mb:'Cursed Book|Ink Blob'}],
-['Carnivora\'s Rocks','carnivora',250,0,'OG','O','O','TG','E',{c:'Port Hope',mb:'Spiky Carnivor|Menacing Carnivor|Lumbering Carnivor',u:'carnivoras-rocks',d:'F88T12',b:'O20G8E0T0M0S0F-41'}],
-['Claustrophobic Inferno','claustro',0,600,'','','','','',{c:'Kilmaresh',mb:'Brachiodemon|Infernal Demon|Infernal Phantom',u:'claustrophobic-inferno',d:'M40O38F22',b:'S28G22T2E0F-8O-45M-62'}],
-['Rotten Wasteland','rotten.*waste',0,600,'','','','','',{c:'Kilmaresh',mb:'Mould Phantom|Rotten Golem|Branchy Crawler',u:'rotten-wasteland',d:'S45T36F19',b:'O11M11E7G0F-3S-27T-46'}],
-['Ebb and Flow','ebb',0,600,'','','','','',{c:'Kilmaresh',mb:'Turbulent Elemental|Bony Sea Devil|Capricious Phantom',u:'ebb-and-flow',d:'T41G37F22',b:'O10E4S3F-1M-2G-31T-43'}],
-['Furious Crater','furious|crater',0,600,'','','','','',{c:'Kilmaresh',mb:'Vibrant Phantom|Courage Leech|Cloak of Terror',u:'furious-crater',d:'E52S36F12',b:'M18T12F0O0G0S-26E-42'}],
-['Mirrored Nightmare','mirrored',0,600,'','','','','',{c:'Kilmaresh',mb:'Many Faces|Distorted Phantom',u:'mirrored-nightmare',d:'G41F33S26',b:'M16O11E0F-5T-6G-16S-26'}],
-['Gloom Pillars','gloom.*pillar',0,800,'','','','','',{c:'Northern Darama',mb:'Darklight Construct|Darklight Emitter|Wandering Pillar|Converter',u:'gloom-pillars',d:'O35S31F25T9',b:'M18F16E8G2T-6S-37O-47'}],
-['Darklight Core','darklight',0,800,'','','','','',{c:'Northern Darama',mb:'Walking Pillar|Darklight Striker|Darklight Matter|Darklight Source',u:'darklight-core',d:'E48F43G9',b:'O15T13F5M-3S-3G-34E-48'}],
-['Jaded Roots','jaded',0,800,'','','','','',{c:'Northern Darama',mb:'Mycobiontic Beetle|Oozing Corpus|Bloated Man-Maggot|Sopping Corpus',u:'jaded-roots',d:'T52F32O16',b:'G17E14S6M-2O-27F-33T-49'}],
-['Putrefactory','putref',0,800,'','','','','',{c:'Northern Darama',mb:'Sopping Carcass|Oozing Carcass|Meandering Mushroom|Rotten Man-Maggot',u:'putrefactory',d:'G32M31F28E8',b:'S20T18O8F0E-31G-42M-49'}],
+['Secret Library (Fogo)','library.*(fogo|fire)',1000,500,'','','','','T',{c:'Carlin',mb:'Burning Book|Guardian of Tales|Ink Blob',u:'fire-library',d:'O46F32M13T10',b:'G9E1F0S0T-12M-12O-88'}],
+['Secret Library (Gelo)','library.*(gelo|ice)',1000,500,'','','','','T',{c:'Carlin',mb:'Icecold Book|Animated Feather|Squid Warden',u:'ice-library',d:'G66F34',b:'O13F0E0T0M0S0G-100'}],
+['Secret Library (Energia)','library.*energ',1000,500,'','','','','T',{c:'Carlin',mb:'Energetic Book|Knowledge Elemental|Brain Squid',u:'energy-library',d:'E44S34F22',b:'M10T5F0O0G0S-86E-100'}],
+['Secret Library (Terra)','library.*(terra|earth)',0,500,'','','','','',{c:'Carlin',mb:'Cursed Book|Ink Blob',d:'T67F33',dw:'i',b:'E9F0O0M0S0G0T-100',bw:1}],
+['Carnivora\'s Rocks','carnivora',250,0,'OG','O','O','TG','E',{c:'Port Hope',mb:'Spiky Carnivor|Menacing Carnivor|Lumbering Carnivor',u:'carnivoras-rocks',d:'F61T39',dw:'n',b:'O20G8E0T0M0S0F-41'}],
+['Claustrophobic Inferno','claustro',0,600,'','','','','',{c:'Yalahar',mb:'Brachiodemon|Infernal Demon|Infernal Phantom',u:'claustrophobic-inferno',d:'M40O38F22',b:'S28G22T2E0F-8O-45M-62'}],
+['Rotten Wasteland','rotten.*waste',0,600,'','','','','',{c:'Yalahar',mb:'Mould Phantom|Rotten Golem|Branchy Crawler',u:'rotten-wasteland',d:'S45T36F19',b:'O11M11E7G0F-3S-27T-46'}],
+['Ebb and Flow','ebb',0,600,'','','','','',{c:'Yalahar',mb:'Turbulent Elemental|Bony Sea Devil|Capricious Phantom',u:'ebb-and-flow',d:'T41G37F22',b:'O10E4S3F-1M-2G-31T-43'}],
+['Furious Crater','furious|crater',0,600,'','','','','',{c:'Yalahar',mb:'Vibrant Phantom|Courage Leech|Cloak of Terror',u:'furious-crater',d:'E52S36F12',b:'M18T12F0O0G0S-26E-42'}],
+['Mirrored Nightmare','mirrored',0,600,'','','','','',{c:'Yalahar',mb:'Many Faces|Distorted Phantom',u:'mirrored-nightmare',d:'G41F33S26',b:'M16O11E0F-5T-6G-16S-26'}],
+['Gloom Pillars','gloom.*pillar',0,800,'','','','','',{c:'Rotten Blood',mb:'Darklight Construct|Darklight Emitter|Wandering Pillar|Converter',u:'gloom-pillars',d:'O35S31F25T9',b:'M18F16E8G2T-6S-37O-47'}],
+['Darklight Core','darklight',0,800,'','','','','',{c:'Rotten Blood',mb:'Walking Pillar|Darklight Striker|Darklight Matter|Darklight Source',u:'darklight-core',d:'E48F43G9',b:'O15T13F5M-3S-3G-34E-48'}],
+['Jaded Roots','jaded',0,800,'','','','','',{c:'Rotten Blood',mb:'Mycobiontic Beetle|Oozing Corpus|Bloated Man-Maggot|Sopping Corpus',u:'jaded-roots',d:'T52F32O16',b:'G17E14S6M-2O-27F-33T-49'}],
+['Putrefactory','putref',0,800,'','','','','',{c:'Rotten Blood',mb:'Sopping Carcass|Oozing Carcass|Meandering Mushroom|Rotten Man-Maggot',u:'putrefactory',d:'G32M31F28E8',b:'S20T18O8F0E-31G-42M-49'}],
 ['Gnomprona','gnomprona',0,600,'','','','','',{f:[['Crystal Enigma','crystal-enigma','F36E33T31','G5M4T-2E-3O-4F-5S-44','Noxious Ripptor|Mantosaurus|Mercurial Menace|Headpecker|Shrieking Cry-Stal'],['Monster Graveyard','monster-graveyard','F32M28O20T20','S11F7G6E6T-9O-14M-17','Sulphur Spouter|Undertaker|Sulphider|Stalking Stalk|Nighthunter'],['Sparkling Pools','sparkling-pools','F88E12','T9M3S3G0F-12O-15E-25','Gore Horn|Hulking Prehemoth|Gorerilla|Emerald Tortoise']]}]
 ].map(([t,re,lv,lp,ek,rp,ms,ed,em,x={}])=>{const e=s=>[...s].map(c=>LE[c]),nm=a=>a.map(k=>ELEM[k][0].toLowerCase()).join(', ').replace(/, (?=[^,]*$)/,' ou '),k={},w=(s,f)=>{const a=e(s);return [a,f(nm(a)),'g']},l=s=>s?s.split('|'):[];
  if(ek)k.EK=w(ek,n=>`Arma ou imbuement de ${n}.`);if(rp)k.RP=[RPG[rp][0],RPG[rp][1],'g',RPG[rp][2]];if(ms)k.MS=w(ms,n=>`Magias de ${n}.`);if(ed)k.ED=[EDG[ed][0],EDG[ed][1],'g',EDG[ed][2]||[]];if(em)k.EM=w(em,n=>`Arma ou imbuement de ${n}.`);
  for(const v in x.tp||{})k[v][1]=x.tp[v];
- const fl=(x.f||[['',x.u,x.d,x.b,x.mb]]).map(([n,u='',d,b,mb])=>({n,u,m:{},k,mb:l(mb),ts:nu(d),b:nu(b),av:x.av||'',...(d?{df:[{n:'',v:nu(d)}]}:{})})),mb=[...new Set(fl.flatMap(f=>f.mb))];
+ const fl=(x.f||[['',x.u,x.d,x.b,x.mb]]).map(([n,u='',d,b,mb])=>({n,u,m:{},k,mb:l(mb),ts:nu(d),b:nu(b),av:x.av||'',dw:x.dw||'',bk:x.bk||null,bw:x.bw||0,nd:x.nd||'',...(d?{df:[{n:'',v:nu(d)}]}:{})})),mb=[...new Set(fl.flatMap(f=>f.mb))];
  return{re:new RegExp(re,'i'),t,lv,lp,c:x.c||'',p:mb[0]||'',mb,mu:x.mu||'',cat:1,fl}});
 
 // na biblioteca oficial, o arquivo de alguns mobs não tem o nome do mob (lista do TibiaData, 24/12/2026)
