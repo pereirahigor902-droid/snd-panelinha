@@ -287,7 +287,8 @@ function juntas(d, lidas, agora) {
   return mo.filter(e => agora - e.t < 30 * 864e5 && dela.has(e.n.toLowerCase())).sort((a, b) => b.t - a.t).slice(0, 12);
 }
 // Atualiza os levels e as mortes. O level da página só muda quando a pessoa sai do jogo; a lista de quem está online mostra o level de agora. As mortes só aparecem na página.
-// Para cada nick o banco guarda [mundo, visto online, página lida, último level certo], e quem passou do último level certo ganha um aviso.
+// Para cada nick o banco guarda [mundo, visto online, página lida, último level certo, quando perdeu level], e quem passou do último level certo ganha um aviso.
+// O plano grátis dá 10 ms de processador por rodada e cada página gasta perto de 1 ms: lê no máximo 5 por rodada, quem deve ter morrido na frente.
 async function niveis(env, todosOs) {
   const agora = Date.now(), MIN = 6e4, DOCS = 'SELECT p,d,u FROM docs WHERE p>=? AND p<?';
   const [cs, me, mt] = await env.DB.batch([env.DB.prepare(DOCS).bind('claims/', 'claims0'), env.DB.prepare(DOCS).bind('members/', 'members0'), env.DB.prepare("SELECT v FROM meta WHERE k='tibia'")]);
@@ -308,12 +309,14 @@ async function niveis(env, todosOs) {
   const vale = (x, l) => { ok++; if (l !== x.l || l !== st[x.k][3] || x.velho) (novo[x.id] ??= []).push([x.n, l, st[x.k][3]]) };
   for (const x of q) {
     const [w, visto, lida, certo] = st[x.k], l = on[w]?.get(x.k), faz = agora - lida;
-    if (l) { st[x.k][1] = agora; x.on = true; vale(x, l); }
-    // no jogo ou recém-saído: lê a página em toda rodada, para a morte aparecer logo. Fora do jogo ninguém morre: basta de hora em hora
-    if (todosOs || !w || !x.mo || faz > 1440 * MIN || faz > 4 * MIN && (l || agora - visto < 15 * MIN) || !l && on[w] && (faz > 60 * MIN || certo > 0 && x.l > 0 && x.l !== certo || visto > lida - 15 * MIN && faz > 4 * MIN)) pag.push(x);
+    if (l) { if (certo > 0 && l < certo) st[x.k][4] = agora; st[x.k][1] = agora; x.on = true; vale(x, l); }
+    // vez de cada um: perdeu level ou acabou de sair (deve ter morrido), nunca foi lido, e os outros
+    x.vez = agora - (st[x.k][4] || 0) < 20 * MIN || !l && agora - visto < 15 * MIN ? 0 : lida ? 2 : 1; x.lida = lida;
+    // no jogo ou recém-saído: lê a página em toda rodada, para a morte aparecer logo. Fora do jogo ninguém morre, e nick que não existe não muda: basta de hora em hora
+    if (todosOs || !w && (!lida || faz > 60 * MIN) || w && !x.mo || faz > 1440 * MIN || faz > 4 * MIN && (l || agora - visto < 15 * MIN) || !l && on[w] && (faz > 60 * MIN || certo > 0 && x.l > 0 && x.l !== certo || visto > lida - 15 * MIN && faz > 4 * MIN)) pag.push(x);
   }
   // no botão Atualizar levels, quem está fora do jogo vai na frente: o level de quem está online já veio da lista
-  if (pag.length > 20) { pag.sort(() => Math.random() - .5); if (todosOs) pag.sort((a, b) => !!a.on - !!b.on); pag.length = 20; }
+  pag.sort((a, b) => todosOs && !!a.on - !!b.on || a.vez - b.vez || a.lida - b.lida).splice(todosOs ? 20 : 5);
   for (let i = 0; i < pag.length; i += 6) await Promise.all(pag.slice(i, i + 6).map(async x => {
     try {
       const c = await busca(env, x.n), s = st[x.k];
@@ -324,7 +327,7 @@ async function niveis(env, todosOs) {
       if (x.on) return;
       // logo depois de sair do jogo a página ainda pode mostrar o level velho: por 30 min só vale se for maior
       if (c.lvl >= s[3] || on[c.mundo] && agora - s[1] > 30 * MIN) vale(x, c.lvl); else ok++;
-    } catch { }
+    } catch { if (x.lida) st[x.k][2] = Math.max(x.lida, agora - 5 * MIN); } // não respondeu: tenta de novo, mas atrás de quem espera há mais tempo
   }));
   let mudou = false;
   const muda = [];
