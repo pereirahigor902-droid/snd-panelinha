@@ -3,7 +3,7 @@
 const LC='snd-acesso',LI='snd-convite',guarda=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}},pega=k=>{try{return localStorage.getItem(k)||''}catch{return ''}};
 let tk=pega(LC),cv=(new URLSearchParams(location.search).get('c')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20);
 if(cv)guarda(LI,cv);else cv=pega(LI);
-const D={claims:{},members:{},mobs:{}},J={},S={claims:[],members:[],mobs:[]},E=[];
+const D={claims:{},members:{},mobs:{},guias:{}},J={},S={claims:[],members:[],mobs:[],guias:[]},E=[];
 let V=-1,pronto=false,falhas=0,tm=0,ult=Date.now(),busca=0,abriu;
 const primeira=new Promise(r=>abriu=r);
 async function api(rota,m,b,cru){let r;
@@ -20,7 +20,7 @@ let ol={t:0,em:0,n:new Set()};
 function liga(o){if(!o||o.t<ol.t)return;ol={t:o.t,em:Date.now()-o.ha,n:new Set(o.n)};if(pronto)F.mudou?.()}
 // aplica o que veio do servidor; resposta atrasada é ignorada
 function recebe(t){liga(t?.online);if(!t||!('v'in t)||(!t.vazio&&t.v<V))return;V=t.v;F.vazio=!!t.vazio;F.convite=t.convite||'';const outro=F.eu!==(t.eu||null);F.eu=t.eu||null;if(tk&&!t.eu&&!t.vazio){tk='';guarda(LC,'')}
- const mud=Object.keys(S).filter(c=>{const j=JSON.stringify(t.docs[c]);if(pronto&&j===J[c]&&!(outro&&c==='members'))return false;J[c]=j;D[c]=t.docs[c];return true});
+ const mud=Object.keys(S).filter(c=>{const x=t.docs[c]||{},j=JSON.stringify(x);if(pronto&&j===J[c]&&!(outro&&c==='members'))return false;J[c]=j;D[c]=x;return true});
  pronto=true;abriu();porta(false);mud.forEach(c=>S[c].forEach(f=>f(foto(c))))}
 // a cada 5 s com a pessoa mexendo, 15 s com a página parada, 1 min com a página escondida
 async function olha(){clearTimeout(tm);busca=Date.now();

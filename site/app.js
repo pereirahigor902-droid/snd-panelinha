@@ -22,7 +22,7 @@ const ssR=c=>{const a=ssH(c.s);return 'SS+'+num(a)+' a SS+'+num(Math.round((a+(c
 const rel=t=>{const d=Math.round((new Date(iso(t)+'T12:00')-new Date(iso(Date.now())+'T12:00'))/D);return d===0?'hoje':d===1?'amanhã':d===-1?'ontem':d>0?`em ${d} dias`:`há ${-d} dias`};
 
 // ---------- estado
-let L=[],MR={},IM={},db=null,as=null,uid=null,own=false,ced=false,cwr=null,noU=false,idd=false;
+let L=[],MR={},IM={},GU={},db=null,as=null,uid=null,own=false,ced=false,cwr=null,noU=false,idd=false;
 let got=false,gotM=false,fail='',RO=false,who='',wk=0,sid='',edit=null,sg={},pend=null,adopt='',undo=null,toT=0,FLR={},want=null,seenL=null,seenR=null,auto=false;
 let P={leads:[30,5],snd:true,aw:''},lk='';
 try{P={...P,...JSON.parse(localStorage.getItem('claims-avisos')||'{}')}}catch{}
@@ -43,6 +43,8 @@ function ht(id,h){const e=$(id);if(HT[id]===h)return;const a=document.activeElem
 // ---------- leitura dos dados (tudo que vem do banco é conferido aqui)
 const DP={EK:1,RP:1,MS:1,ED:1,EM:1,LV:0}; // LV = vaga livre, de qualquer classe
 const nv=v=>Object.hasOwn(VOC,v)?v:'';
+// guia que o líder montou: só passa o que o site conhece
+const gLe=d=>({n:String(d.n||'').slice(0,60),k:Object.fromEntries(VK.map(v=>{const c=d.k?.[v]||{},l=x=>(Array.isArray(x)?x:[]).map(String),o={};if(Array.isArray(c.a))o.a=l(c.a).filter(e=>ELEM[e]).slice(0,5);if(Array.isArray(c.d))o.d=l(c.d).filter(e=>ELEM[e]).slice(0,5);if(Array.isArray(c.i))o.i=l(c.i).map(s=>s.slice(0,48)).slice(0,16);if(c.t)o.t=String(c.t).slice(0,200);return[v,o]}).filter(x=>Object.keys(x[1]).length))});
 const nk=s=>String(s??'').replace(/\s+/g,' ').trim().slice(0,30);
 const claim=(id,d)=>({code:'',note:'',st:'ok',...d,id,s:+d.s,e:+d.e,hunt:String(d.hunt||''),fe:d.fe===true,xp:d.xp!==false,pt:d.pt&&typeof d.pt==='object'?Object.fromEntries(VL.map(v=>[v,Math.min(MAX,Math.max(0,Math.floor(+d.pt[v])||0))])):{...DP}});
 function member(id,d){const r={};for(const[k,x]of Object.entries(d.r||{}))if(x&&/^[vtn]$/.test(x.s))r[k]={s:x.s,t:+x.t||0,n:nk(x.n)||nk(d.nick)||'?',v:nv(x.v)||nv(d.voc)||'EK',l:+x.l||0};
@@ -77,8 +79,11 @@ const livres=()=>{const m=me(),n=Date.now();return m?L.filter(c=>{if(c.e<=n||m.r
 const PAL=['#0a6fb0','#0c7a62','#a83f7a','#8a5a14','#6a4fc4','#a5482c','#3d6b1f'];
 const col=h=>PAL[[...new Set(L.map(c=>c.hunt.toLowerCase()))].indexOf(h.toLowerCase())%PAL.length];
 const clash=c=>L.find(o=>o.id!==c.id&&o.s<c.e&&o.e>c.s);
-const mob=h=>HUNTS.find(m=>m.re.test(h));
-const mobs=m=>[...new Set(m.fl.flatMap(f=>Object.keys(f.m)))];
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),SRV=!!F;
+const base=h=>HUNTS.find(m=>m.re.test(h))||CAT.find(m=>m.re.test(h));
+const gk=h=>norm(base(h)?.t||h).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'x';
+const mob=h=>base(h)||(GU[gk(h)]?{t:GU[gk(h)].n||h,c:'',p:'',mb:[],own:1,fl:[{n:'',m:{},k:{}}],df:[],dn:''}:null);
+const mobs=m=>[...new Set([...m.fl.flatMap(f=>Object.keys(f.m)),...(m.mb||[])])];
 
 // ---------- pedaços de tela
 const key=n=>n.toLowerCase().replace(/[^a-z]/g,''),img=n=>{const k=key(n),i=IM[k];return /^[\w-]{8,64}$/.test(i||'')?(F?'/foto/':'/_blob/')+i:F?.fotos.includes(k)?`img/mobs/${k}.gif`:''};
@@ -101,7 +106,8 @@ const ansB=(c,r=roster(c))=>{if(RO)return '';const m=me(),o=m?.r[c.id],s=o?.s,go
  return `<div class="ans ${s?'':'q'}" role="group" aria-label="Sua presença em ${esc(c.hunt)}">${Object.keys(AN).map(k=>`<button data-a="${k}" data-i="${i}" aria-pressed="${s===k}" ${go&&!inn&&k==='v'?'class="rv"':''}>${s===k&&k==='v'&&inn?okI:''}${lb[k]}</button>`).join('')}</div>`};
 // controles do líder: quantas pessoas e fechar ou reabrir
 const ldB=(c,r=roster(c))=>!boss()||c.e<=Date.now()?'':`<div class="lb"><div class="stp" role="group" aria-label="Quantas pessoas em ${esc(c.hunt)}"><button data-np="-1" data-i="${esc(c.id)}" aria-label="Menos uma pessoa">−</button><span><b>${r.n}</b> ${r.n===1?'pessoa':'pessoas'}</span><button data-np="1" data-i="${esc(c.id)}" aria-label="Mais uma pessoa">+</button></div>${c.fe?`<button data-lk="${esc(c.id)}"><svg class="ic" aria-hidden="true"><use href="#ul"/></svg>Reabrir hunt</button>`:r.full?'<span class="sm dim">Completou e fechou</span>':`<button data-lk="${esc(c.id)}">${lock}Fechar hunt</button>`}</div>`;
-const sym=n=>`<svg viewBox="-3 -3 30 30" role="img" aria-label="${esc(n)}"><path d="M-3-3H27V27H-3Z" fill="${SYM[n][0]}"/>${SYM[n][1]}</svg>`;
+const emb=n=>{const w=n.replace(/[^\p{L}\d ]/gu,' ').split(' ').filter(x=>x&&!/^(de|do|da|e|of|the|and)$/i.test(x)),i=(w.length>1?w[0][0]+w[1][0]:n.slice(0,2)).toUpperCase(),h=[...n].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);return `<svg viewBox="0 0 30 30" role="img" aria-label="${esc(n)}"><path d="M0 0H30V30H0Z" fill="hsl(${h} 45% 24%)"/><path d="M0 30L30 0V30Z" fill="hsl(${h} 55% 31%)"/><text x="15" y="20" text-anchor="middle" font-size="13.500" font-weight="700" font-family="Chakra Petch,Inter,sans-serif" fill="#fff">${esc(i)}</text></svg>`};
+const sym=n=>!SYM[n]?emb(n):`<svg viewBox="-3 -3 30 30" role="img" aria-label="${esc(n)}"><path d="M-3-3H27V27H-3Z" fill="${SYM[n][0]}"/>${SYM[n][1]}</svg>`;
 const inner=n=>img(n)?`<img src="${img(n)}" alt="${esc(n)}" data-n="${esc(n)}">`:sym(n);
 const thumbs=m=>`<div class="ph">${mobs(m).map(n=>`<span class="pic s" title="${esc(n)}">${inner(n)}</span>`).join('')}</div>`;
 const els=a=>`<span class="dl" style="display:inline-flex">${a.map(e=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]}</span>`).join('')}</span>`;
@@ -111,8 +117,8 @@ function fit(i){const u=i.src;if(!FT[u]){let t='none';try{const w=i.naturalWidth
  for(let y=0;y<h;y++)for(let q=0;q<w;q++)if(d[(y*w+q)*4+3]>20){a=Math.min(a,q);e=Math.max(e,q+1);b=Math.min(b,y);f=Math.max(f,y+1)}
  if(e>a){const m=Math.max(w,h),k=Math.min(2,.92/Math.max((e-a)/m,(f-b)/m)),cx=.5+((a+e)/2-w/2)/m,cy=.5+((b+f)/2-h/2)/m;t=`translate(${(.5-cx)*k*100}%,${(.5-cy)*k*100}%) scale(${k})`}}catch{}FT[u]=t}
  i.style.transform=FT[u]}
-document.addEventListener('load',e=>{const d=e.target.dataset;if(d?.n||d?.v)fit(e.target)},true);
-document.addEventListener('error',e=>{const n=e.target.dataset?.n;if(n&&SYM[n])e.target.outerHTML=sym(n);else if(nv(e.target.dataset?.v))e.target.outerHTML=ico(e.target.dataset.v)},true);
+document.addEventListener('load',e=>{const d=e.target.dataset;if(d?.n||d?.v||d?.it)fit(e.target)},true);
+document.addEventListener('error',e=>{const n=e.target.dataset?.n;if(n)e.target.outerHTML=sym(n);else if(e.target.dataset?.it)e.target.outerHTML=itD(itm(e.target.dataset.it));else if(nv(e.target.dataset?.v))e.target.outerHTML=ico(e.target.dataset.v)},true);
 
 // ---------- destaque: a faixa com todas as hunts e a escolhida em tamanho grande
 let hc=null,sel='';
@@ -143,14 +149,14 @@ const inF=(c,k)=>k==='*a'||(k==='*v'?mine(c):shut(c)===(k==='*f'));
 // hunts mexidas agora ficam no lugar até trocar de filtro, para o cartão não sumir debaixo do dedo
 const TC=new Set(),MX={},tch=i=>{TC.add(i);MX[i]=Date.now()};
 // mob de capa da hunt; sem dados da hunt, o elmo da SND
-const cover=(h,k)=>{const m=mob(h);return `<span class="pic ${k}">${m?inner(m.p):'<img src="img/snd-elmo.webp" alt="" style="image-rendering:auto">'}</span>`};
+const cover=(h,k)=>{const m=mob(h),n=m?.t||h,f=img('hunt '+n);return `<span class="pic ${k}">${f?`<img src="${f}" alt="" data-n="${esc(n)}">`:m?.p?inner(m.p):emb(n)}</span>`};
 const code=c=>c.code?`<span class="bd">${esc(c.code)}</span>`:'';
 // anel: enche conforme a hunt chega perto (24h) e esvazia enquanto ela rola
 function ring(c){const n=Date.now(),on=c.s<=n,ms=(on?c.e:c.s)-n,h=ms/H,v=on?ms/(c.e-c.s):Math.max(0,1-h/24),m=Math.max(1,Math.ceil(ms/6e4));
  return `<div class="rg ${on?ms<6e5?'r':'g':''}"><span><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="${Math.round(v*100)} 101"/></svg><b>${m>=1440?Math.floor(m/1440)+' d':m>=60?Math.floor(m/60)+':'+p2(m%60):m+' min'}</b></span>${on?'acaba em':'começa em'}</div>`}
 function card(c,old){const n=Date.now(),r=roster(c),m=mob(c.hunt),x=old?null:clash(c);
  return `<article class="hc pn ${old?'':c.s<=n?'lv':shut(c,r)?'fx':''}"><div class="hx">${cover(c.hunt,'big1')}<div class="hd1"><h3><button class="lk" data-o="${esc(c.id)}">${esc(c.hunt)}</button></h3>
- <div class="r sm dim">${code(c)}<span>${m?m.c+', ':''}<span style="white-space:nowrap">${ssR(c).replace(' a SS+',' a ')}</span></span></div><p class="tm"><b>${old?dd(c.s)+', ':''}${hm(c.s)} às ${hm(c.e)}</b></p><div class="ph">${m?mobs(m).filter(q=>q!==m.p).map(q=>`<span class="pic x" title="${esc(q)}">${inner(q)}</span>`).join(''):''}${tag(c,r)}</div></div>${old?'':ring(c)}</div>
+ <div class="r sm dim">${code(c)}<span>${m?.c?m.c+', ':''}<span style="white-space:nowrap">${ssR(c).replace(' a SS+',' a ')}</span></span></div><p class="tm"><b>${old?dd(c.s)+', ':''}${hm(c.s)} às ${hm(c.e)}</b></p><div class="ph">${m?mobs(m).filter(q=>q!==m.p).map(q=>`<span class="pic x" title="${esc(q)}">${inner(q)}</span>`).join(''):''}${tag(c,r)}</div></div>${old?'':ring(c)}</div>
  ${x?`<p class="sm hot">Bate com ${esc(x.hunt)}, ${hm(x.s)} às ${hm(x.e)}</p>`:''}${xpT(c,r)}${chips(r,old)}${old?'':ansB(c,r)+ldB(c,r)}</article>`}
 function list(){const n=Date.now(),q=$('q').value.trim().toLowerCase();if(who==='*v'&&!me())who='';
  const U=L.filter(c=>c.e>n),hit=c=>!q||(c.hunt+' '+c.code+' '+c.note+' '+Object.values(MR).map(m=>m.r[c.id]?.n||'').join(' ')).toLowerCase().includes(q),f=U.filter(c=>(inF(c,who)||TC.has(c.id))&&hit(c)),o=L.filter(c=>c.e<=n&&(who!=='*v'||mine(c))&&hit(c)).reverse().slice(0,60),g=new Map(),F=FW.find(x=>x[0]===who)||FW[0],ct=k=>U.filter(c=>inF(c,k)).length;
@@ -206,28 +212,58 @@ function week(){const n=Date.now(),st=addD(iso(lastSS(n)),wk*7);
  const g=new Map();L.filter(c=>c.e>n).forEach(c=>{const k=c.hunt.toLowerCase();g.has(k)?g.get(k).push(c):g.set(k,[c])});
  ht('bh',[...g.values()].map(a=>{const m=mob(a[0].hunt);return `<article class="dc pn"><header><h3>${esc(a[0].hunt)}</h3><span class="dim">${pl(a.length,'data','datas')}</span>${m?`<div style="margin-top:8px">${thumbs(m)}</div>`:''}</header>${a.map(c=>{const r=roster(c);return `<button class="dt" data-o="${esc(c.id)}"><span class="n"><i style="background:${col(c.hunt)}">${fmt(c.s,{weekday:'short'})}</i><b>${new Date(c.s).getDate()}</b>${fmt(c.s,{month:'short'})}</span><span><b style="font-size:17px">${hm(c.s)} às ${hm(c.e)}</b> <span class="dim">${rel(c.s)}</span><br><span class="sm dim">${ssR(c)}</span><br><span class="sm">${r.k?`${r.k} de ${r.n} na PT`:'Ninguém confirmou ainda'}${shut(c,r)?', fechada':''}</span></span></button>`}).join('')}</article>`}).join('')||'<p class="dim">Nenhuma hunt marcada.</p>')}
 
+// ---------- guia da hunt: elemento, dano e o que levar, classe por classe. O que o líder escolheu vale mais que o do site
+const IT=Object.fromEntries(ITENS.map(i=>[norm(i.n),i])),itm=n=>IT[norm(n)]||{n,c:'outro',p:{},l:0,s:'',q:'',w:''};
+const itD=i=>`<svg viewBox="0 0 32 32" aria-hidden="true">${DI[i.c](i)}</svg>`,itI=i=>img(i.n)?`<img src="${img(i.n)}" alt="" data-it="${esc(i.n)}">`:itD(i);
+const elN=e=>ELEM[e][0].toLowerCase(),prT=i=>{const a=Object.entries(i.p);return a.length===7&&a.every(x=>x[1]===a[0][1])?`tudo ${a[0][1]}%`:a.map(([e,x])=>`${elN(e)} ${x>0?'':'−'}${Math.abs(x)}%`).join(', ')};
+// ordem que o líder marcou vira peso para a conta; sem os números medidos, o site não mostra porcentagem
+const temD=m=>!!(m&&(m.df?.length||m.fl.some(f=>f.df)));
+const PES=[[100],[62,38],[50,30,20],[42,27,18,13],[38,25,17,12,8]];
+function gia(h,v,f){const m=mob(h),u=GU[gk(h)]?.k?.[v]||{},b=f?.k?.[v],eu=me(),lv=eu?.voc===v&&eu.lvl||999,ap=!!u.d?.length,d=ap?Object.fromEntries(u.d.map((e,i)=>[e,PES[u.d.length-1][i]])):temD(m)?dfs(m,f||m.fl[0],v)[0]?.v:null,au=!Array.isArray(u.i);
+ return{a:u.a?.length?u.a:b?b[0]:[],t:u.t||(u.a?.length||!b?'':b[1]),src:u.a?.length?'l':b?b[2]:'',d,ap,au,i:au?rec(v,d,b?.[3]||[],lv):u.i}}
+const andar=(m,h)=>{const F=m.fl.filter(f=>!f.x||f.x.test(h));return F.length?F:m.fl};
+const FT_=['colar','anel','trinket','imb','mun','runa','poc','outro'],ordI=a=>a.map(itm).sort((x,y)=>(x.ap||0)-(y.ap||0)||FT_.indexOf(x.c)-FT_.indexOf(y.c));
+const itT=(i,d,ap)=>{const x=d&&!ap&&!i.ap&&/colar|anel|trinket/.test(i.c)?Math.round(corta(i,d)):0,a=[i.ap?`${i.q}, só no apuro`:TI[i.c],i.s,prT(i),i.w].filter(Boolean).join(' · ');return `<div class="it"><span class="ii">${itI(i)}</span><span><b>${esc(i.n)}</b><small>${esc(a)}${x>=1?`<em>Tira ${x}% do dano daqui</em>`:''}</small></span></div>`};
+const leva=g=>g.i.length?`<div class="its">${ordI(g.i).map(i=>itT(i,g.d,g.ap)).join('')}</div>`:'<p class="sm dim">Nenhum item marcado.</p>';
+const mini=(n,k='')=>{const i=itm(n);return `<span class="ii ${k}" title="${esc(i.n)}">${itI(i)}</span>`};
+const danoT=g=>{const a=Object.entries(g.d||{}).sort((x,y)=>y[1]-x[1]).filter(x=>x[1]>=4);return a.length?`<span class="dl">${a.map(([e,x])=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]}${g.ap?'':` ${x}%`}</span>`).join('')}</span>`:''};
+const cvs=(v,at)=>`<div class="cvs" role="group" aria-label="Classe">${VK.map(k=>`<button type="button" ${at}="${k}" aria-pressed="${k===v}" title="${VOC[k]}" aria-label="${VOC[k]}">${vi(k)}</button>`).join('')}</div>`;
+const gBt=(h,k='')=>SRV&&boss()?`<button type="button" ${k} data-gd="${esc(h)}">${mob(h)?'Ajustar o guia':'Montar o guia'}</button>`:'';
+let gv='';
+function guiaB(h,o){const m=mob(h),v=gv||o||me()?.voc||cv()||'EK';
+ if(!m)return SRV&&boss()?`<div class="pn gu"><h3>O que usar</h3><p class="dim">Esta hunt ainda não tem guia. Marque o elemento de cada classe, o que mais dá dano e o que levar, e a PT toda vê aqui.</p><div class="r">${gBt(h,'class="p"')}</div></div>`:'';
+ const fs=andar(m,h),g=gia(h,v,fs[0]),um=g.src==='l'||fs.length<2;
+ return `<div class="pn gu"><div class="r sp"><h3>O que usar de ${VOC[v]}</h3>${cvs(v,'data-gv')}</div>
+ <div><h4>Bata com</h4>${g.a.length||fs.some(f=>f.k[v])?[...(um?[fs[0]]:fs).reduce((M,f)=>{const x=um?g:gia(h,v,f),k=x.a+'|'+x.t;M.has(k)?M.get(k)[1].push(f.n):M.set(k,[x,[f.n]]);return M},new Map()).values()].map(([x,N],_,A)=>`<p>${A.length>1?`<b>${N.join(' e ')}:</b> `:''}${els(x.a)}${x.t?`<br><span class="sm dim">${esc(x.t)}</span>`:''}</p>`).join(''):'<p class="sm dim">O guia não fala desta classe aqui.</p>'}</div>
+ ${g.d?`<div><h4>O que mais dá dano em você</h4>${danoT(g)}${!g.ap&&m.dn?`<p class="sm dim">${m.dn}</p>`:''}</div>`:SRV&&boss()?'<div><h4>O que mais dá dano em você</h4><p class="sm dim">Falta marcar. Com isso o site escolhe o colar, o anel e o imbuement.</p></div>':''}
+ <div><h4>O que levar</h4>${leva(g)}</div>
+ <div class="r">${m.fl.some(f=>Object.keys(f.m).length)?'<a class="lkk" href="#classes">Ver os números de cada mob</a>':''}${gBt(h)}</div></div>`}
+
 // ---------- classes e mobs
 const avg=(o,e)=>{const i=ORD.indexOf(e);let s=0,n=0;for(const k in o){s+=MOBS[k].r[i]*o[k];n+=o[k]}return Math.round(s/n)};
 const volta=(o,e)=>Object.keys(o).filter(k=>MOBS[k].v===e);
 const cv=()=>{const c=String(P.cls??'').toUpperCase();return P.cls===''?'':nv(c)||me()?.voc||''};
-const use=()=>{const n=Date.now(),a=HUNTS.filter(m=>L.some(c=>c.e>n&&m.re.test(c.hunt)));return a.length?a:HUNTS};
+const use=()=>{const n=Date.now(),s=new Map();for(const c of L)if(c.e>n){const m=mob(c.hunt);if(m&&!s.has(m.t))s.set(m.t,m)}return s.size?[...s.values()]:HUNTS};
 // quem fica atrás toma dano diferente de quem bloqueia
 const dfs=(m,f,v)=>{const a=f.df||m.df;return v&&a.length>1?[a[v==='EK'||v==='EM'?0:1]]:a};
 const defs=(m,f,v)=>dfs(m,f,v).map(d=>{const t=Object.entries(d.v),s=t.reduce((a,x)=>a+x[1],0);return `<div>${d.n?`<b>${d.n}</b>`:''}<div class="df">${t.map(([e,v])=>`<i style="width:${v/s*100}%;background:${ELEM[e][1]}"></i>`).join('')}</div><div class="dl">${t.map(([e,v])=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]} ${v}%</span>`).join('')}</div></div>`}).join('');
 const prot=(m,f,k)=>{const v=dfs(m,f,k)[0].v,a=Object.keys(v).filter(e=>IMB[e]&&v[e]>=9);return `Imbuement que ajuda: ${a.map(e=>`${IMB[e]} (${ELEM[e][0].toLowerCase()})`).join(', ')}.${v.dreno>=10?' Garlic Necklace segura o dreno de vida.':''}`};
 function cls(){const v=cv();
  ht('cb0',['',...VK].map(k=>`<button data-c="${k}" aria-pressed="${k===v}">${k?`<span style="color:var(--${k});display:flex">${vi(k)}</span>`:''}${k?VOC[k]:'Todas'}</button>`).join(''));
- ht('ct',use().map(m=>{const i=Math.min(FLR[m.t]??0,m.fl.length-1),f=m.fl[i];
-  const bars=v?USA[v].map(e=>[e,avg(f.m,e),volta(f.m,e)]).sort((a,b)=>b[1]-a[1]):[];
-  return `<article class="cc pn"><header><h3>${m.t}</h3><div style="margin-top:8px">${thumbs(m)}</div>${m.fl.length>1?`<div class="fl">${m.fl.map((x,j)=>`<button data-f="${j}" data-h="${esc(m.t)}" aria-pressed="${j===i}">${x.n}</button>`).join('')}</div>`:''}</header>
-  ${v?`<div><p class="dim">${VOC[v]}, bata com</p><p class="big" style="font-size:24px;margin:2px 0 6px">${f.k[v][0].map(e=>ELEM[e][0]).join(' ou ')}</p><p>${f.k[v][1]}</p><div style="margin-top:12px">${bars.map(([e,n,b])=>`<div class="bx"><span>${ELEM[e][0]}</span><span class="tk"><i style="width:${Math.min(100,n/1.4)}%;background:${ELEM[e][1]}"></i></span><b>${n}%</b>${b.length?`<small class="hot">${b.map(x=>x.split(' ')[0]).join(' e ')} devolve</small>`:''}</div>`).join('')}</div><p class="sm dim" style="margin-top:8px">${f.k[v][2]==='g'?'Indicação de guia, conferida com as resistências.':'Conta feita pelas resistências. Não achei guia desta classe aqui.'}</p></div>`
-  :`<div style="display:grid;gap:12px">${VK.map(k=>`<div class="ck"><span class="vo" style="--c:var(--${k})">${vi(k)}${VOC[k]}</span><div>${els(f.k[k][0])}<p class="sm dim">${f.k[k][1]}</p></div></div>`).join('')}</div>`}
-  <div style="display:grid;gap:12px"><b style="font-size:18px">${v?'Defenda, '+VOC[v]:'O que mais bate em vocês'}</b>${defs(m,f,v)}<p class="sm">${prot(m,f,v)}</p><p class="sm dim">${f.dn||m.dn}</p></div></article>`}).join(''));
+ ht('ct',use().map(m=>{const i=Math.min(FLR[m.t]??0,m.fl.length-1),f=m.fl[i],tem=Object.keys(f.m).length>0,G=Object.fromEntries(VK.map(k=>[k,gia(m.t,k,f)])),g=v&&G[v],df=v?null:VK.map(k=>G[k]).find(x=>x.ap);
+  const bars=v&&tem?USA[v].map(e=>[e,avg(f.m,e),volta(f.m,e)]).sort((a,b)=>b[1]-a[1]):[],num=!(g?g.ap:df)&&temD(m);
+  return `<article class="cc pn"><header><div class="r sp"><h3>${esc(m.t)}</h3>${gBt(m.t)}</div>${mobs(m).length?`<div style="margin-top:8px">${thumbs(m)}</div>`:''}${m.fl.length>1?`<div class="fl">${m.fl.map((x,j)=>`<button data-f="${j}" data-h="${esc(m.t)}" aria-pressed="${j===i}">${x.n}</button>`).join('')}</div>`:''}</header>
+  ${v?`<div><p class="dim">${VOC[v]}, bata com</p>${g.a.length?`<p class="big" style="font-size:24px;margin:2px 0 6px">${g.a.map(e=>ELEM[e][0]).join(', ').replace(/, (?=[^,]*$)/,' ou ')}</p>`:'<p style="margin-top:4px">O guia não fala desta classe aqui.</p>'}${g.t?`<p>${esc(g.t)}</p>`:''}${bars.length?`<div style="margin-top:12px">${bars.map(([e,n,b])=>`<div class="bx"><span>${ELEM[e][0]}</span><span class="tk"><i style="width:${Math.min(100,n/1.4)}%;background:${ELEM[e][1]}"></i></span><b>${n}%</b>${b.length?`<small class="hot">${b.map(x=>x.split(' ')[0]).join(' e ')} devolve</small>`:''}</div>`).join('')}</div>`:''}${g.a.length?`<p class="sm dim" style="margin-top:8px">${{g:'Indicação de guia'+(tem?', conferida com as resistências.':' (TibiaPal).'),c:'Conta feita pelas resistências. Não achei guia desta classe aqui.',l:'Escolha do líder da PT.'}[g.src]}</p>`:''}</div>`
+  :`<div style="display:grid;gap:14px">${VK.map(k=>`<div class="ck"><span class="vo" style="--c:var(--${k})">${vi(k)}${VOC[k]}</span><div>${G[k].a.length?els(G[k].a):'<span class="sm dim">O guia não fala desta classe.</span>'}${G[k].t?`<p class="sm dim">${esc(G[k].t)}</p>`:''}${G[k].i.length?`<button class="mi" data-c="${k}" title="Ver o que levar de ${VOC[k]}" aria-label="Ver o que levar de ${VOC[k]}">${ordI(G[k].i).slice(0,9).map(i=>mini(i.n)).join('')}</button>`:''}</div></div>`).join('')}</div>`}
+  ${num?`<div style="display:grid;gap:12px"><b style="font-size:18px">${v?'Defenda, '+VOC[v]:'O que mais bate em vocês'}</b>${defs(m,f,v)}<p class="sm">${prot(m,f,v)}</p><p class="sm dim">${f.dn||m.dn}</p></div>`:g?.d||df?`<div><b style="font-size:18px">O que mais dá dano</b><div style="margin-top:6px">${danoT(g||df)}</div></div>`:SRV&&boss()?'<div><b style="font-size:18px">O que mais dá dano</b><p class="sm dim" style="margin-top:4px">Falta marcar. Toque em Ajustar o guia: com isso o site escolhe o colar, o anel e o imbuement.</p></div>':''}
+  ${v?`<div><b style="font-size:18px">O que levar</b><div style="margin-top:8px">${leva(g)}</div></div>`:''}</article>`}).join(''));
  const up=as&&boss();
- ht('mb',use().map(m=>`<article class="cc pn"><header><h3>${m.t}</h3></header>${mobs(m).map(n=>{const b=MOBS[n],pc=up?`<label class="pic" title="Trocar a foto de ${esc(n)}">${inner(n)}<input type="file" data-p="${esc(n)}" aria-label="Foto de ${esc(n)}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`:`<span class="pic">${inner(n)}</span>`;
+ ht('mb',use().filter(m=>mobs(m).some(n=>MOBS[n])).map(m=>`<article class="cc pn"><header><h3>${m.t}</h3></header>${mobs(m).filter(n=>MOBS[n]).map(n=>{const b=MOBS[n],pc=up?`<label class="pic" title="Trocar a foto de ${esc(n)}">${inner(n)}<input type="file" data-p="${esc(n)}" aria-label="Foto de ${esc(n)}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`:`<span class="pic">${inner(n)}</span>`;
   return `<div class="mb">${pc}<div><b style="font-size:18px">${n}</b><p class="sm dim">${b.hp.toLocaleString('pt-BR')} HP, ${b.xp.toLocaleString('pt-BR')} XP</p>${b.v?`<p class="sm hot">Devolve ${ELEM[b.v][0].toLowerCase()}</p>`:''}<div class="r"><a class="lkk sm" href="https://www.tibiawiki.com.br/wiki/${n.replace(/ /g,'_')}" target="_blank" rel="noopener">Ver na TibiaWiki BR</a>${up&&IM[key(n)]?`<button data-z="${esc(n)}" style="min-height:36px;padding:0 10px;font-size:14px">Tirar foto</button>`:''}</div></div>
   <div class="mt">${ORD.map((e,j)=>`<span class="${b.v===e||!b.r[j]?'z':b.r[j]>100?'g':b.r[j]<=60?'d':''}">${ELEM[e][0]}<b>${b.r[j]}</b></span>`).join('')}</div></div>`}).join('')}</article>`).join(''));
- $('many').hidden=$('mh').hidden=$('ou').hidden=!up;
+ $('many').hidden=$('mh').hidden=$('ou').hidden=$('itf').hidden=!up;
+ if(up){const pc=(n,i)=>`<label class="itp" title="Trocar a foto de ${esc(n)}"><span class="ii">${i}</span><span>${esc(n)}</span><input type="file" data-p="${esc(n)}" aria-label="Foto de ${esc(n)}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`,nm=use().flatMap(m=>(m.mb||[])).filter(n=>!MOBS[n]);
+  $('itn').textContent=`${ITENS.filter(i=>img(i.n)).length} de ${ITENS.length}`;ht('itl',[...new Set(nm)].map(n=>pc(n,inner(n))).join('')+[...ITENS].sort((a,b)=>FT_.indexOf(a.c)-FT_.indexOf(b.c)).map(i=>pc(i.n,itI(i))).join(''))}
  ht('oul',up?VK.map(v=>`<label class="sl on" style="--c:var(--${v})"><span class="of">${vi(v)}</span><span class="nm">${VOC[v]}</span><input type="file" data-p="${VOC[v]}" aria-label="Outfit de ${VOC[v]}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`).join(''):'')}
 
 // ---------- membros
@@ -458,9 +494,9 @@ function first(){if(F&&!nvz&&gotM&&boss()&&Object.values(MR).some(m=>!m.lvl)){nv
 
 // ---------- ficha da hunt
 const v2=v=>v==='LV'?'vaga livre, qualquer classe':'vaga de '+VOC[v];
-function sheet(i){sid=i;$('pn').value=$('plv').value='';rsh();if(sid&&!$('sh').open){$('sh').showModal();$('sh').scrollTop=0}}
+function sheet(i){sid=i;gv='';$('pn').value=$('plv').value='';rsh();if(sid&&!$('sh').open){$('sh').showModal();$('sh').scrollTop=0}}
 function rsh(){const c=L.find(x=>x.id===sid);if(!c){sid='';if($('sh').open)$('sh').close();return}
- const n=Date.now(),old=c.e<=n,r=roster(c),m=me(),a=m?.r[c.id],x=clash(c),b=boss(),h=mob(c.hunt),v=a?.v||m?.voc||cv();
+ const n=Date.now(),old=c.e<=n,r=roster(c),m=me(),a=m?.r[c.id],x=clash(c),b=boss();
  const li=(p,t,bt)=>`<li style="--c:var(--${p.v})">${vi(p.v)}<span><b>${esc(p.n)}${!old&&onl(p.n)?`<span class="onx">${OL}online</span>`:''}</b><small>${VOC[p.v]}, ${p.l?'level '+p.l:'<span class="hot">falta o level</span>'}${t||''}</small></span><span class="r">${bt||''}${b&&!old?`<button data-rm="${esc(p.id)}" aria-label="Tirar ${esc(p.n)} da PT">Tirar</button>`:''}</span></li>`;
  $('sht').textContent=c.hunt;
  ht('sh1',`<div><p class="tm"><b>${cap(dl(c.s))}, <span style="white-space:nowrap">${hm(c.s)} às ${hm(c.e)}</span></b></p><p class="dim">${ssR(c)}, ${c.s<=n&&!old?'acontecendo agora':rel(c.s)}.${c.code?' Código '+esc(c.code)+'.':''}</p>${c.note?`<p style="margin-top:6px">${esc(c.note)}</p>`:''}${x&&!old?`<p class="hot" style="margin-top:6px">Bate com ${esc(x.hunt)}, ${hm(x.s)} às ${hm(x.e)}.</p>`:''}</div>
@@ -469,9 +505,8 @@ function rsh(){const c=L.find(x=>x.id===sid);if(!c){sid='';if($('sh').open)$('sh
  ${r.tv.length?`<p style="margin-top:10px"><b>Talvez:</b> ${r.tv.map(p=>`${esc(p.n)} (${VOC[p.v]})`).join(', ')}</p>`:''}${r.no.length?`<p class="dim" style="margin-top:6px">Não vão: ${r.no.map(p=>esc(p.n)).join(', ')}</p>`:''}</div>`);
  $('pf').hidden=!b||old;
  ht('pl',Object.values(MR).filter(q=>q.r[c.id]?.s!=='v').map(q=>`<option value="${esc(q.nick)}">`).join(''));
- const F=h?h.fl.filter(f=>!f.x||f.x.test(c.hunt)):[],fs=h?(F.length?F:h.fl):[];
  const g='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Hunt: '+c.hunt)+'&dates='+gz(c.s)+'/'+gz(c.e);
- ht('sh2',(h?`<div class="pn" style="padding:14px"><h3>${v?'O que usar de '+VOC[v]:'O que usar'}</h3>${v?fs.map(f=>`<p style="margin-top:8px">${f.n&&fs.length>1?`<b>${f.n}:</b> `:''}${els(f.k[v][0])}<br><span class="sm dim">${f.k[v][1]}</span></p>`).join(''):''}<p style="margin-top:10px"><b>Se proteja de:</b> ${els(Object.keys(dfs(h,fs[0],v)[0].v).slice(0,4))}</p><p class="sm" style="margin-top:4px">${prot(h,fs[0],v)}</p><p style="margin-top:8px"><a class="lkk" href="#classes">Ver os números de cada mob</a></p></div>`:'')+
+ ht('sh2',guiaB(c.hunt,a?.v||m?.voc)+
  `<div class="r"><button data-d="${esc(c.id)}">Copiar para o Discord</button><a class="btn" href="${g}" target="_blank" rel="noopener">Pôr na agenda</a>${b?`<button data-e="${esc(c.id)}">Editar hunt</button><button data-x="${esc(c.id)}">Apagar</button>`:''}</div>`)}
 const xpB=(c,r,b)=>{const x=xpF(c,r),d=Object.values(MR).find(m=>m.own),ct=x&&!x.livre&&d&&d.lvl&&d.r[c.id]?.s!=='n'&&!r.sl.some(q=>q.p?.id===d.id);if(r.n<2)return '';
  return `<div class="xb"><p>${c.xp===false?'Trava de XP desligada: entra qualquer level.':x.ruim?`<span class="hot">${esc(x.ruim)}.</span>`:x.livre?'Divide XP: o primeiro a entrar define a faixa de level.':`Divide XP: level <b>${x.a} a ${x.b}</b>.`}${ct?`<br><span class="sm dim">Conta o level do líder (${d.lvl}). ${d.id===myId()?'Se você não vai, marque Não vou.':''}</span>`:''}</p>${b?`<button data-xl="1">${c.xp===false?'Ligar':'Desligar'} trava</button>`:''}</div>`};
@@ -485,11 +520,20 @@ $('pf').onsubmit=async e=>{e.preventDefault();const c=L.find(x=>x.id===sid),n=nk
  if(!cabe(fx,a.l))return toast(`Level ${a.l} não divide XP em ${c.hunt} (${fx.a} a ${fx.b}). Para colocar assim mesmo, desligue a trava desta hunt.`);
  if(m?await save('members/'+m.id,'update',{r:{[c.id]:a},...(m.man&&m.nick===a.n?{lvl:a.l}:{})}):await save('members/m_'+rnd(),'set',{nick:n,voc:v,lvl:a.l,manual:true,at:Date.now(),ch:[],r:{[c.id]:a}})){$('pn').value=$('plv').value='';toast(`${n} está na lista: ${c.hunt}`)}};
 $('shx').onclick=()=>$('sh').close();$('sh').addEventListener('close',()=>{sid=''});
-for(const i of['sh','lg'])$(i).addEventListener('click',e=>{if(e.target===$(i))$(i).close()});
+for(const i of['sh','lg','gd'])$(i).addEventListener('click',e=>{if(e.target===$(i))$(i).close()});
 
 // ---------- marcar e editar hunt
 const FI=['hunt','code','day','mode','sa','sb','ca','cb','st','note'];
-$('hs').innerHTML=NOMES.map(h=>`<option value="${esc(h)}">`).join('');
+// escolher a hunt: as que a PT já marcou, as que o líder criou e as do guia, com busca
+let hlA=false;
+const nomesH=()=>{const s=new Map(),add=(n,k)=>{const x=norm(n);if(n&&!s.has(x))s.set(x,[n,k])};[...L].sort((a,b)=>b.s-a.s).forEach(c=>add(c.hunt,'Vocês já marcaram'));Object.values(GU).forEach(g=>add(g.n,'Criada por vocês'));NOMES.forEach(n=>add(n,''));return [...s.values()]};
+function hl_(){const v=$('hunt').value.trim(),q=norm(v),all=nomesH(),ig=all.some(x=>norm(x[0])===q),a=!q?all:all.filter(x=>norm(x[0]).includes(q)||norm(mob(x[0])?.mb?.join(' ')||'').includes(q)||mob(x[0])&&mobs(mob(x[0])).some(n=>norm(n).includes(q)));
+ $('hl').hidden=!hlA;if(hlA)ht('hl',a.map(([n,k])=>{const m=mob(n);return `<button type="button" data-hn="${esc(n)}" aria-pressed="${norm(n)===q}">${cover(n,'s')}<span><b>${esc(n)}</b><small>${[k,m?.lv?`level ${m.lv}+`:'',m?.c].filter(Boolean).join(', ')||(m?'':'Sem guia ainda')}</small></span>${m?(ok=>`<i class="${ok?'ok':''}">${ok?'Guia completo':'Elementos'}</i>`)(temD(m)||GU[gk(n)]):''}</button>`}).join('')+(q&&!ig?`<button type="button" data-hn="${esc(v)}" class="nova">${cover(v,'s')}<span><b>Usar "${esc(v)}"</b><small>Hunt fora da lista: você monta o guia</small></span></button>`:''));hsum()}
+function hsum(){const n=$('hunt').value.trim(),m=n&&!hlA?mob(n):null;if(!n||hlA)return ht('hr2','');
+ const f=m&&andar(m,n)[0];ht('hr2',`<div class="hs_"><div class="r sp"><span class="r">${cover(n,'s')}<b>${esc(n)}</b></span><button type="button" data-hn="">Trocar</button></div>${m?`<ul>${VK.map(v=>{const g=gia(n,v,f);return `<li>${vi(v)}<span>${g.a.length?els(g.a):'<span class="sm dim">Falta o elemento</span>'}</span><span class="mi">${ordI(g.i).filter(i=>/colar|anel/.test(i.c)&&!i.ap).slice(0,3).map(i=>mini(i.n)).join('')}</span></li>`}).join('')}</ul>${gBt(n)}`:`<p class="sm dim">Esta hunt ainda não tem guia.${SRV&&boss()?' Escolha o elemento de cada classe, o que mais dá dano e o que levar.':''}</p>${gBt(n,'class="p"')}`}</div>`)}
+const hpega=n=>{$('hunt').value=n;hlA=!n;hl_();if(!n&&matchMedia('(hover:hover)').matches)$('hunt').focus({preventScroll:true})};
+$('hunt').onfocus=()=>{if(!hlA&&!$('hunt').value){hlA=true;hl_()}};$('hunt').oninput=()=>{hlA=true;hl_()};
+$('hunt').onkeydown=e=>{if(e.key!=='Enter'||!hlA)return;const q=norm($('hunt').value.trim()),b=$('hl').querySelector('button');if(b&&q){e.preventDefault();hpega((nomesH().find(x=>norm(x[0])===q)||[b.dataset.hn])[0])}};
 function calc(){const d=$('day').value;if(!d)return null;let s,e;
  if($('mode').value==='ss'){if($('sa').value===''||$('sb').value==='')return null;const b=ssDay(d);s=b+$('sa').value*H;e=b+$('sb').value*H}
  else{if(!$('ca').value||!$('cb').value)return null;s=new Date(d+'T'+$('ca').value).getTime();e=new Date(d+'T'+$('cb').value).getTime();if(e<=s)e=new Date(addD(d,1)+'T'+$('cb').value).getTime()}
@@ -504,14 +548,14 @@ function open_(c){edit=c?c.id:null;$('ft').textContent=c?'Editar hunt':'Nova hun
  const n=Date.now(),b=lastSS(c?c.s:n),a=c?ssH(c.s):Math.min(20,Math.floor((n-b)/H)+1),ss=!c||(c.s-b)%(H/2)===0&&c.e-b<=D;
  const v={hunt:c?.hunt||'',code:c?.code||'',mode:ss&&!(c&&c.m==='cl')?'ss':'cl',sa:a,sb:c?Math.min(24,a+(c.e-c.s)/H):a+4,ca:c?hm(c.s):'20:00',cb:c?hm(c.e):'23:00',st:c?.st||'ok',note:c?.note||''};
  v.day=v.mode==='ss'?iso(b):iso(c.s);FI.forEach(i=>$(i).value=v[i]);
- $('fv').style.display=c||!me()?'none':'flex';$('fgo').checked=true;$('fxp').checked=c?c.xp!==false:true;vagas();form();$('dg').showModal();$('dg').scrollTop=0}
+ $('fv').style.display=c||!me()?'none':'flex';$('fgo').checked=true;$('fxp').checked=c?c.xp!==false:true;vagas();form();hlA=!v.hunt;hl_();$('dg').showModal();if(hlA&&matchMedia('(hover:hover)').matches)$('hunt').focus();$('hl').scrollTop=$('dg').scrollTop=0}
 $('mode').onchange=()=>{const d=$('day').value;if($('mode').value==='cl'&&d&&$('sa').value!==''){const b=ssDay(d);$('ca').value=hm(b+$('sa').value*H);$('cb').value=hm(b+$('sb').value*H);$('day').value=iso(b+$('sa').value*H)}
  else if(d&&$('ca').value){const s=new Date(d+'T'+$('ca').value).getTime(),b=lastSS(s);let e=new Date(d+'T'+$('cb').value).getTime();if(e<=s)e+=D;$('sa').value=ssH(s);$('sb').value=Math.min(24,ssH(s)+(e-s)/H);$('day').value=iso(b)}form()};
 $('fm').oninput=form;
 $('fm').onsubmit=async e=>{e.preventDefault();const r=calc();if(!r)return form();
  if(!tot()){$('pvw').textContent='Deixe pelo menos uma vaga na PT.';return}
  const nw=!edit,c={id:edit||'c'+rnd(),hunt:$('hunt').value.replace(/\s+/g,' ').trim(),code:$('code').value.trim().toUpperCase(),st:$('st').value,note:$('note').value.trim(),m:$('mode').value,pt:{...DP,...sg},fe:!!L.find(x=>x.id===edit)?.fe,xp:$('fxp').checked,...r};
- if(!c.hunt)return;
+ if(!c.hunt){hlA=true;hl_();$('pvw').textContent='Escolha a hunt na lista ou escreva o nome.';return}
  if(!await save('claims/'+c.id,'set',raw(c))){$('pvw').textContent=$('tt').textContent;return}
  const go=nw&&me()&&$('fgo').checked;$('dg').close();
  if(go){const m=me();await save('members/'+m.id,'update',{r:{[c.id]:{s:'v',t:Date.now(),n:m.nick,v:m.voc,l:m.lvl}}})}
@@ -519,9 +563,42 @@ $('fm').onsubmit=async e=>{e.preventDefault();const r=calc();if(!r)return form()
 async function del(c){if($('sh').open)$('sh').close();if(await save('claims/'+c.id,'delete'))toast('Hunt apagada: '+c.hunt,()=>save('claims/'+c.id,'set',raw(c)))}
 $('cx').onclick=()=>$('dg').close();$('add').onclick=()=>open_();
 
-// ---------- fotos dos mobs
+// ---------- editor do guia: elemento, dano, itens e dica de cada classe
+let ge=null;
+function gEd(h){const m=mob(h),n=m?.t||h;ge={n,id:gk(h),v:gv||me()?.voc||'EK',q:'',c:'',add:false,k:JSON.parse(JSON.stringify(GU[gk(h)]?.k||{}))};ge.o=JSON.stringify(ge.k);$('gdx').textContent='Voltar';gDr();if(!$('gd').open)$('gd').showModal();$('gd').scrollTop=0}
+// o que vale agora para a classe aberta: o que foi mexido ou o do site
+function gNow(v=ge.v){const m=base(ge.n),f=m?andar(m,ge.n)[0]:null,b=f?.k?.[v],u=ge.k[v]||{},df=temD(m)?dfs(m,f,v)[0]?.v:null,dd=df?Object.entries(df).sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>=9).map(x=>x[0]).slice(0,5):[],
+ d=u.d||dd,D=u.d?(u.d.length?Object.fromEntries(u.d.map((e,i)=>[e,PES[u.d.length-1][i]])):null):df;return{a:u.a||(b?b[0]:[]),d,D,ap:!!u.d,i:u.i||rec(v,D,b?.[3]||[]),au:!u.i,t:u.t??(u.a||!b?'':b[1])}}
+const gSet=(c,x)=>{(ge.k[ge.v]??={})[c]=x;gDr()};
+function gDr(){const v=ge.v,g=gNow(),m=base(ge.n),up=as&&boss(),ch=(c,a)=>`<div class="r che">${Object.keys(ELEM).filter(e=>c==='d'||e!=='dreno').map(e=>{const i=a.indexOf(e);return `<button type="button" data-ge="${c}" data-e="${e}" aria-pressed="${i>=0}" style="--c:${ELEM[e][1]}"><i></i>${ELEM[e][0]}${i>=0&&a.length>1?`<b>${i+1}º</b>`:''}</button>`}).join('')}</div>`;
+ $('gdt').textContent=ge.n;ht('gdf',up?`<label class="pic s" title="Foto da hunt">${cover(ge.n,'s')}<input type="file" data-p="${esc('hunt '+ge.n)}" aria-label="Foto da hunt ${esc(ge.n)}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`:cover(ge.n,'s'));
+ ht('gdc',VK.map(k=>`<button type="button" data-gc="${k}" aria-pressed="${k===v}" style="--c:var(--${k})"><span class="of">${vi(k)}</span>${VOC[k]}${ge.k[k]&&Object.keys(ge.k[k]).length?'<i title="Mexido por vocês"></i>':''}</button>`).join(''));
+ ht('gda',`<h3>Bata com</h3><p class="sm dim">O primeiro que você marcar é o principal.${m&&andar(m,ge.n).length>1?' O que você marcar aqui vale para todos os andares.':''}</p>${ch('a',g.a)}`);
+ ht('gdd',`<div class="r sp"><h3>O que mais dá dano em ${VOC[v]}</h3><button type="button" data-gx="d" class="mn">Igual para todas as classes</button></div><p class="sm dim">Marque do que dá mais para o que dá menos. O site escolhe o colar, o anel e o imbuement por aqui.</p>${ch('d',g.d)}`);
+ ht('gdi',`<div class="r sp"><h3>O que levar</h3>${g.au?'<span class="tag">Sugestão do site</span>':'<button type="button" data-gx="auto" class="mn">Voltar à sugestão</button>'}</div><div class="its">${ordI(g.i).map(i=>{const x=itT(i,g.D,g.ap);return x.replace('<span class="ii">',up?`<label class="ii" title="Trocar a foto"><input type="file" data-p="${esc(i.n)}" aria-label="Foto de ${esc(i.n)}" accept="image/png,image/gif,image/jpeg,image/webp">`:'<span class="ii">').replace(/<\/span><span><b>/,up?'</label><span><b>':'</span><span><b>').replace(/<\/div>$/,`<button type="button" data-gi="${esc(i.n)}" aria-label="Tirar ${esc(i.n)}">✕</button></div>`)}).join('')||'<p class="sm dim">Nenhum item. Toque em Adicionar item.</p>'}</div><div class="r"><button type="button" data-gx="add" class="${ge.add?'':'p'}">${ge.add?'Fechar a lista':'Adicionar item'}</button><button type="button" data-gx="i">Levar em todas as classes</button></div>`);
+ $('gdp').hidden=!ge.add;if(ge.add)gPk(g);if($('gdn').value!==g.t&&document.activeElement!==$('gdn'))$('gdn').value=g.t;$('gdr').hidden=!GU[ge.id];$('gdr').textContent=m?'Voltar ao guia do site':'Apagar este guia'}
+function gPk(g=gNow()){const q=norm($('gdq').value.trim()),tem=new Set(g.i.map(norm)),a=ITENS.filter(i=>(!i.v||i.v.includes(ge.v))&&(!ge.c||i.c===ge.c)&&(!q||norm(i.n+' '+prT(i)+' '+i.w+' '+i.s+' '+TI[i.c]).includes(q)));
+ ht('gdk',['','colar','anel','trinket','imb',...(ge.v==='RP'?['mun']:[]),'runa','poc'].map(c=>`<button type="button" data-gt="${c}" aria-pressed="${ge.c===c}">${c?TI[c]:'Tudo'}</button>`).join(''));
+ ht('gdg',a.map(i=>`<button type="button" class="it" data-gi="${esc(i.n)}" aria-pressed="${tem.has(norm(i.n))}"><span class="ii">${itI(i)}</span><span><b>${esc(i.n)}</b><small>${esc([i.s,prT(i),i.w,i.l?'level '+i.l:'',i.ap?i.q:''].filter(Boolean).join(' · '))}</small></span></button>`).join('')+(q&&!IT[q]?`<button type="button" class="it" data-gi="${esc(nkI($('gdq').value))}"><span class="ii">${itD({c:'outro'})}</span><span><b>Adicionar "${esc(nkI($('gdq').value))}"</b><small>Item fora da lista</small></span></button>`:''))}
+const nkI=s=>String(s).replace(/\s+/g,' ').trim().slice(0,48);
+function gIt(n){const g=gNow(),x=norm(n),a=ordI(g.i).map(i=>i.n);if(!a.some(i=>norm(i)===x)&&a.length>=16)return toast('São no máximo 16 itens por classe.');gSet('i',a.some(i=>norm(i)===x)?a.filter(i=>norm(i)!==x):[...a,n])}
+function gBo(k){const g=gNow();
+ if(k==='add'){ge.add=!ge.add;$('gdq').value='';ge.c='';gDr();if(ge.add){$('gdp').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});if(matchMedia('(hover:hover)').matches)$('gdq').focus({preventScroll:true})}return}
+ if(k==='auto'){delete ge.k[ge.v].i;return gDr()}
+ if(k==='d'){for(const v of VK)(ge.k[v]??={}).d=[...g.d];gDr();return toast('Mesmo dano marcado nas cinco classes.')}
+ if(k==='i'){const s=ordI(g.i).filter(i=>!i.v).map(i=>i.n);for(const v of VK)if(v!==ge.v){const o=gNow(v);(ge.k[v]??={}).i=[...new Set([...s,...ordI(o.i).filter(i=>i.v||i.c==='outro').map(i=>i.n)])].slice(0,16)}else(ge.k[v]??={}).i=ordI(g.i).map(i=>i.n);gDr();return toast('Os itens que servem para todos foram para as cinco classes.')}}
+$('gdn').oninput=()=>{(ge.k[ge.v]??={}).t=$('gdn').value.slice(0,200)};$('gdq').oninput=()=>gPk();
+const gSai=()=>{if(!ge||JSON.stringify(ge.k)===ge.o||$('gdx').textContent!=='Voltar')return true;$('gdx').textContent='Sair sem salvar';toast('Você mexeu no guia e ainda não salvou.');return false};
+$('gdx').onclick=()=>{if(gSai())$('gd').close()};$('gd').addEventListener('cancel',e=>{if(!gSai())e.preventDefault()});$('gd').addEventListener('close',()=>{const n=ge?.n;ge=null;if($('dg').open)hl_();if(sid)rsh()});
+$('gds').onclick=async()=>{const k={};for(const v of VK){const u=ge.k[v],o={};if(!u)continue;for(const c of['a','d','i'])if(u[c])o[c]=u[c];if(u.t!==undefined&&u.t.trim()!==(base(ge.n)?.fl[0]?.k[v]?.[1]||''))o.t=u.t.trim();if(Object.keys(o).length)k[v]=o}
+ const n=ge.n,id=ge.id,novo=!mob(n);if(!Object.keys(k).length&&!novo){if(!GU[id])return $('gd').close();if(await save('guias/'+id,'delete')){$('gd').close();toast('Guia do site de volta: '+n)}return}
+ $('gds').disabled=true;const ok=await save('guias/'+id,'set',{n,k});$('gds').disabled=false;if(ok){$('gd').close();toast(`Guia salvo: ${n}. A PT toda já vê.`)}};
+$('gdr').onclick=async()=>{const o=GU[ge.id],id=ge.id,n=ge.n;if(o&&await save('guias/'+id,'delete')){$('gd').close();toast(base(n)?'Guia do site de volta: '+n:'Guia apagado: '+n,()=>save('guias/'+id,'set',{n:o.n,k:o.k}))}};
+
+// ---------- fotos dos mobs, das hunts e dos itens
+const TDN=[...Object.keys(SYM),...Object.values(VOC),...ITENS.map(i=>i.n),...CAT.flatMap(m=>m.mb)].sort((a,b)=>key(b).length-key(a).length);
 async function send(fs,one){let ok=0;const no=[];if(!as||!db)return;toast('Enviando…');
- for(const f of fs){const k=key(f.name.replace(/\.[^.]+$/,'')),n=one||[...Object.keys(SYM),...Object.values(VOC)].find(x=>k.includes(key(x)));if(!n){no.push(f.name);continue}
+ for(const f of fs){const k=key(f.name.replace(/\.[^.]+$/,'')),n=one||TDN.find(x=>k.includes(key(x)));if(!n){no.push(f.name);continue}
   try{const old=IM[key(n)],u=await as.upload(f);await wr('mobs/'+key(n),'set',{img:u.id});ok++;if(old)as.delete(old).catch(()=>{})}
   catch(e){no.push(f.name+(e?.code==='unsupported_type'?' (use PNG, GIF, JPG ou WebP)':''))}}
  toast((ok?pl(ok,'foto salva','fotos salvas')+'. ':'')+(no.length?'Não entrou: '+no.join(', '):''))}
@@ -547,6 +624,14 @@ addEventListener('pointerdown',()=>wake(),{once:true});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,c=L.find(x=>x.id===(d.o||d.e||d.x||d.d||d.lk||(d.np&&d.i)||sid));
  if(d.a)ans(d.i,d.a);
  else if(d.lt)botL(d.lt);
+ else if('hn'in d)hpega(d.hn);
+ else if(d.gd)gEd(d.gd);
+ else if(d.gv){gv=d.gv;rsh()}
+ else if(d.gc&&ge){ge.v=d.gc;ge.q='';$('gdq').value='';gDr()}
+ else if(d.ge&&ge){const a=gNow()[d.ge],e=d.e;gSet(d.ge,a.includes(e)?a.filter(x=>x!==e):[...a,e].slice(0,5))}
+ else if(d.gi&&ge)gIt(d.gi);
+ else if(d.gx&&ge)gBo(d.gx);
+ else if('gt'in d&&ge){ge.c=d.gt;gPk()}
  else if(d.tr){const i=+d.tr,q=contaL?.pg[i];if(q&&await copia(`transfer ${q.v} to ${q.pa}`,`Copiado: transfer ${q.v} to ${q.pa}`)){copL.add(i);loot()}}
  else if(d.s)pick(d.s);
  else if(d.vw){P.vw=d.vw;keep();TC.clear();list()}
@@ -603,7 +688,8 @@ if(F)F.mudou=all;
   L.forEach(c=>{if(PD[c.id])c.pt=PD[c.id].v});if(!s.metadata?.fromCache)news();
   all();first()},err);
  db.collection('members').onSnapshot(s=>{MR=Object.fromEntries(s.docs.map(d=>[d.id,member(d.id,d.data())]));if(F){uid=F.eu;own=MR[uid]?.own===true}if(!s.metadata?.fromCache){gotM=true;news()}all();first()},()=>{gotM=true;all()});
- db.collection('mobs').onSnapshot(s=>{IM=Object.fromEntries(s.docs.map(d=>[d.id,d.data().img]));all()},()=>{})})();
+ db.collection('mobs').onSnapshot(s=>{IM=Object.fromEntries(s.docs.map(d=>[d.id,d.data().img]));all();if(ge)gDr();if($('dg').open)hl_()},()=>{});
+ if(F)db.collection('guias').onSnapshot(s=>{GU=Object.fromEntries(s.docs.map(d=>[d.id,gLe(d.data())]));all();if($('dg').open)hl_()},()=>{})})();
 (async()=>{let u=null;try{u=await window.claude?.use('user')}catch{}
  if(u)[uid,own,ced,cwr]=await Promise.all([u.id(),u.isOwner(),u.canEdit(),u.can('data.write')]);else noU=!!window.claude;
  idd=true;if(cwr===false&&!own&&!ced)RO=true;all();first()})();

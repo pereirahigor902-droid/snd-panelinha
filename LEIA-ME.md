@@ -2,6 +2,7 @@
 
 Site da guild para marcar hunts, escolher quantas pessoas vão, confirmar presença e receber aviso com som.
 De 5 em 5 minutos ele lê no Tibia (API pública TibiaData) o level de cada um e quem está online. A aba Loot divide o loot a partir do texto do Party Hunt.
+Ao marcar uma hunt, a lista já traz o guia de cada classe: com o que bater, o que mais dá dano e o que levar. Líder, vice e ADM podem ajustar o guia, criar o de uma hunt nova e colocar a foto de cada item.
 Roda de graça no Cloudflare: um Worker entrega as páginas e o banco D1 guarda hunts, membros e presença.
 
 - `site/`: as páginas, os estilos e as imagens

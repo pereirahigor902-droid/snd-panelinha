@@ -31,6 +31,20 @@ function hunt(d) {
   if (!c.hunt || !(c.s > 0) || !(c.e > c.s) || c.e - c.s > 7 * 864e5 || n < 1 || n > MAX) throw new Erro(400, 'dados', 'Confira os dados da hunt.');
   return c;
 }
+// guia da hunt: por classe, elementos que batem (a), de onde vem o dano (d), itens (i) e dica (t)
+const EL = ['fisico', 'terra', 'fogo', 'morte', 'energia', 'sagrado', 'gelo', 'dreno'];
+function guia(d) {
+  const n = txt(d.n, 60), k = {}, um = (x, m) => [...new Set((Array.isArray(x) ? x : []).slice(0, 60).map(s => txt(s, 48)).filter(Boolean))].slice(0, m);
+  if (!n) throw new Erro(400, 'dados', 'Diga o nome da hunt.');
+  for (const v of VOC) {
+    const c = obj(obj(d.k)[v]), o = {}, t = txt(c.t, 200);
+    for (const e of ['a', 'd']) if (Array.isArray(c[e])) o[e] = um(c[e], 60).filter(x => EL.includes(x)).slice(0, 5);
+    if (Array.isArray(c.i)) o.i = um(c.i, 16);
+    if (t) o.t = t;
+    if (Object.keys(o).length) k[v] = o;
+  }
+  return { n, k };
+}
 const resp = x => x && /^[vtn]$/.test(x.s) ? { s: x.s, t: Math.min(Date.now(), int(x.t, 0, 9e15)), n: txt(x.n, 30) || '?', v: VOC.includes(x.v) ? x.v : 'EK', l: int(x.l, 0, 9999) } : null;
 const pers = a => (Array.isArray(a) ? a : []).filter(c => c && VOC.includes(c.v) && txt(c.n, 30)).slice(0, 6).map(c => ({ n: txt(c.n, 30), v: c.v, l: int(c.l, 0, 9999) }));
 const igual = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -85,7 +99,7 @@ const soAlto = (x, alvo) => { if (!x.alto || (alvo && !x.lider && cargo(alvo) ==
 
 async function tudo(env, id) {
   const [a, b, c, l] = await env.DB.batch([env.DB.prepare("SELECT v FROM meta WHERE k='v'"), env.DB.prepare('SELECT p,d FROM docs'), env.DB.prepare("SELECT v FROM meta WHERE k='convite'"), env.DB.prepare("SELECT v FROM meta WHERE k='online'")]);
-  const o = { v: +a.results[0].v, eu: null, online: ligados(l.results[0]?.v), docs: { claims: {}, members: {}, mobs: {} } };
+  const o = { v: +a.results[0].v, eu: null, online: ligados(l.results[0]?.v), docs: { claims: {}, members: {}, mobs: {}, guias: {} } };
   for (const r of b.results) { const [t, k] = r.p.split('/'); if (o.docs[t]) o.docs[t][k] = JSON.parse(r.d); }
   const m = id && o.docs.members[id];
   if (m) { o.eu = id; if (cargo(m)) o.convite = c.results[0]?.v || ''; }
@@ -153,7 +167,7 @@ function faixa(c, ms, k, ex) {
 }
 async function grava(req, env, w) {
   const x = await eu(env, w), b = await corpo(req, 65536), [tipo, id] = String(b.p).split('/'), op = b.op, d = obj(b.d), p = tipo + '/' + id;
-  if (!['claims', 'members', 'mobs'].includes(tipo) || !ID.test(id || '') || !['set', 'update', 'delete'].includes(op)) throw new Erro(400, 'dados', 'Pedido inválido.');
+  if (!['claims', 'members', 'mobs', 'guias'].includes(tipo) || !ID.test(id || '') || !['set', 'update', 'delete'].includes(op)) throw new Erro(400, 'dados', 'Pedido inválido.');
   const meu = tipo === 'members' && id === x.id;
   if (!meu) soChefe(x);
   if (op === 'delete') {
@@ -170,6 +184,7 @@ async function grava(req, env, w) {
     let n; const extra = [];
     if (op === 'update' && !o) throw new Erro(404, 'sumiu', 'Isso já foi apagado.');
     if (tipo === 'claims') n = hunt(op === 'set' ? d : { ...o.d, ...d });
+    else if (tipo === 'guias') n = guia(op === 'set' ? d : { ...o.d, ...d });
     else if (tipo === 'mobs') { if (!ID.test(d.img || '')) throw new Erro(400, 'dados', 'Foto inválida.'); n = { img: d.img }; }
     else if (op === 'set') {
       // o líder coloca alguém à mão, ou desfaz uma remoção
@@ -350,7 +365,7 @@ async function corpo(req, max) { try { return obj(JSON.parse(new TextDecoder().d
 async function api(req, env, url) {
   const r = url.pathname.slice(5), w = await comBanco(env, () => quem(req, env)), post = req.method === 'POST';
   if (r === 'tudo' && req.method === 'GET') {
-    if (w.vazio) return json({ v: 0, vazio: true, eu: null, docs: { claims: {}, members: {}, mobs: {} } });
+    if (w.vazio) return json({ v: 0, vazio: true, eu: null, docs: { claims: {}, members: {}, mobs: {}, guias: {} } });
     if (!w.ok) { if (w.errou) await freia(env, 'cv:' + await rede(req), 40, 9e5); throw new Erro(403, 'convite', w.errou ? 'Este convite não vale mais. Peça o link novo ao líder.' : 'Abra o site pelo link de convite da guild.'); }
     // nada mudou nas hunts: manda só quem está online, e só se houve leitura nova (página aberta antes desta versão não pede "on")
     if (url.searchParams.get('v') === String(w.v) && (url.searchParams.get('eu') || '') === (w.id || '')) { const on = url.searchParams.get('on'); return on === null || on === String(w.on.t) ? json(null, 204) : json({ online: w.on }); }
