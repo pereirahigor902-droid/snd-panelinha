@@ -82,8 +82,8 @@ const clash=c=>L.find(o=>o.id!==c.id&&o.s<c.e&&o.e>c.s);
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),SRV=!!F;
 const base=h=>HUNTS.find(m=>m.re.test(h))||CAT.find(m=>m.re.test(h));
 const gk=h=>norm(base(h)?.t||h).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'x';
-const mob=h=>base(h)||(GU[gk(h)]?{t:GU[gk(h)].n||h,c:'',p:'',mb:[],own:1,fl:[{n:'',m:{},k:{}}],df:[],dn:''}:null);
-const mobs=m=>[...new Set([...m.fl.flatMap(f=>Object.keys(f.m)),...(m.mb||[])])];
+const mob=h=>base(h)||(GU[gk(h)]?{t:GU[gk(h)].n||h,c:'',p:'',mb:[],own:1,fl:[{n:'',m:{},k:{}}]}:null);
+const mobs=m=>[...new Set([...m.fl.flatMap(f=>Object.keys(f.m)),...(m.mb||[])])],mobsF=(m,f)=>{const a=Object.keys(f?.m||{});return a.length?a:f?.mb?.length?f.mb:mobs(m)};
 
 // ---------- pedaços de tela
 const key=n=>n.toLowerCase().replace(/[^a-z]/g,''),img=n=>{const k=key(n),i=IM[k];return /^[\w-]{8,64}$/.test(i||'')?(F?'/foto/':'/_blob/')+i:F?.fotos.includes(k)?`img/mobs/${k}.gif`:''};
@@ -110,8 +110,12 @@ const emb=n=>{const w=n.replace(/[^\p{L}\d ]/gu,' ').split(' ').filter(x=>x&&!/^
 const sym=n=>!SYM[n]?emb(n):`<svg viewBox="-3 -3 30 30" role="img" aria-label="${esc(n)}"><path d="M-3-3H27V27H-3Z" fill="${SYM[n][0]}"/>${SYM[n][1]}</svg>`;
 const OFI='https://static.tibia.com/images/',RUIM=new Set(),MBS=new Set([...Object.keys(MOBS),...[...HUNTS,...CAT].flatMap(m=>m.mb||[])]),ofi=u=>SRV&&!RUIM.has(OFI+u)?OFI+u:'';
 const inner=n=>{const f=img(n)||(MBS.has(n)?ofi(`library/${RACA[n]||key(n)}.gif`):'');return f?`<img src="${f}" alt="${esc(n)}" data-n="${esc(n)}"${f.startsWith(OFI)?' loading="lazy"':''}>`:sym(n)};
-const thumbs=m=>`<div class="ph">${mobs(m).slice(0,7).map(n=>`<span class="pic s" title="${esc(n)}">${inner(n)}</span>`).join('')}</div>`;
-const els=a=>`<span class="dl" style="display:inline-flex">${a.map(e=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]}</span>`).join('')}</span>`;
+const thumbs=(m,f)=>`<div class="ph">${(f?mobsF(m,f):mobs(m)).slice(0,7).map(n=>`<span class="pic s" title="${esc(n)}">${inner(n)}</span>`).join('')}</div>`;
+const mobsN=(m,f)=>(a=>a.length?`<ul class="mbs">${a.map(n=>`<li><span class="pic">${inner(n)}</span><span>${esc(n)}</span></li>`).join('')}</ul>`:'')(mobsF(m,f));
+// elemento sempre com o nome e o símbolo; com b (TibiaStats), quanto os mobs dali tomam a mais ou a menos
+const eI=e=>`<svg class="ei" aria-hidden="true" style="color:${ELEM[e][1]}"><use href="#e-${e}"/></svg>`,sg_=x=>x?(x>0?'+':'−')+Math.abs(x)+'%':'normal',junta=a=>a.join(', ').replace(/, (?=[^,]*$)/,' e ');
+const chip=(e,x='',c='')=>`<span class="ec" style="--c:${ELEM[e][1]}">${eI(e)}${ELEM[e][0]}${x===''?'':`<small class="${c}">${x}</small>`}</span>`;
+const els=(a,b)=>`<span class="ecs">${a.map(e=>b&&e in b?chip(e,sg_(b[e]),b[e]>0?'ma':b[e]<0?'me':''):chip(e)).join('')}</span>`;
 // amplia o desenho dentro da foto, tirando a sobra transparente
 const FT={};
 function fit(i){const u=i.src;if(!FT[u]){let t='none';try{const w=i.naturalWidth,h=i.naturalHeight,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,w,h).data;let a=w,b=h,e=0,f=0;
@@ -218,30 +222,48 @@ const IT=Object.fromEntries(ITENS.map(i=>[norm(i.n),i])),itm=n=>IT[norm(n)]||{n,
 const itD=i=>`<svg viewBox="0 0 32 32" aria-hidden="true">${DI[i.c](i)}</svg>`,itI=i=>{const f=img(i.n)||(i.id?ofi(`charactertrade/objects/${i.id}.gif`):'');return f?`<img src="${f}" alt="" data-it="${esc(i.n)}"${f.startsWith(OFI)?' loading="lazy"':''}>`:itD(i)};
 const elN=e=>ELEM[e][0].toLowerCase(),prT=i=>{const a=Object.entries(i.p);return a.length===7&&a.every(x=>x[1]===a[0][1])?`tudo ${a[0][1]}%`:a.map(([e,x])=>`${elN(e)} ${x>0?'':'−'}${Math.abs(x)}%`).join(', ')};
 // ordem que o líder marcou vira peso para a conta; sem os números medidos, o site não mostra porcentagem
-const temE=m=>!!m&&m.fl.some(f=>Object.keys(f.k).length);
-const temD=m=>!!(m&&(m.df?.length||m.fl.some(f=>f.df)));
+const temB=f=>!!f?.b&&Object.keys(f.b).length>0,temE=m=>!!m&&m.fl.some(f=>Object.keys(f.k).length||temB(f)),temD=m=>!!m&&m.fl.some(f=>f.df?.length);
+// elemento da classe ali: o do guia; onde o guia não fala da classe, o que mais bate pela conta do TibiaStats
+const melhor=(v,b)=>{const a=USA[v].filter(e=>e in b).sort((x,y)=>b[y]-b[x]);return a.filter(e=>b[e]>=b[a[0]]-2).slice(0,3)},bate=(f,v)=>f?.k?.[v]||(temB(f)?[melhor(v,f.b),'','t']:null);
+// quem fica atrás toma dano diferente de quem bloqueia, onde isso foi medido
+const dfs=(f,v)=>{const a=f?.df||[];return v&&a.length>1?[a[v==='EK'||v==='EM'?0:1]]:a};
 const PES=[[100],[62,38],[50,30,20],[42,27,18,13],[38,25,17,12,8]];
-function gia(h,v,f){const m=mob(h),u=GU[gk(h)]?.k?.[v]||{},b=f?.k?.[v],eu=me(),lv=eu?.voc===v&&eu.lvl||999,ap=!!u.d?.length,d=ap?Object.fromEntries(u.d.map((e,i)=>[e,PES[u.d.length-1][i]])):temD(m)?dfs(m,f||m.fl[0],v)[0]?.v:null,au=!Array.isArray(u.i),est=!ap&&!!f?.sem;
- return{a:u.a?.length?u.a:b?b[0]:[],t:u.t||(u.a?.length||!b?'':b[1]),src:u.a?.length?'l':b?b[2]:'',d,ap,est,au,i:au?rec(v,d,b?.[3]||[],lv):u.i}}
+function gia(h,v,f){const m=mob(h),u=GU[gk(h)]?.k?.[v]||{},fl=f||m?.fl[0],b=bate(fl,v),eu=me(),lv=eu?.voc===v&&eu.lvl||999,ap=!!u.d?.length,d=ap?Object.fromEntries(u.d.map((e,i)=>[e,PES[u.d.length-1][i]])):dfs(fl,v)[0]?.v||null,au=!Array.isArray(u.i);
+ return{a:u.a?.length?u.a:b?b[0]:[],t:u.t||(u.a?.length||!b?'':b[1]),src:u.a?.length?'l':b?b[2]:'',d,ap,au,i:au?rec(v,d,b?.[3]||[],lv):u.i}}
 const andar=(m,h)=>{const F=m.fl.filter(f=>!f.x||f.x.test(h));return F.length?F:m.fl},prin=(m,h)=>{const F=andar(m,h);return F.find(f=>f.p)||F[0]};
 const FT_=['colar','anel','trinket','imb','mun','runa','poc','outro'],ordI=a=>a.map(itm).sort((x,y)=>(x.ap||0)-(y.ap||0)||FT_.indexOf(x.c)-FT_.indexOf(y.c));
-const itT=(i,d,ap)=>{const x=d&&!ap&&!i.ap&&/colar|anel|trinket/.test(i.c)?Math.round(corta(i,d)):0,a=[i.ap?`${i.q}, só no apuro`:TI[i.c],i.s,prT(i),i.w].filter(Boolean).join(' · ');return `<div class="it"><span class="ii">${itI(i)}</span><span><b>${esc(i.n)}</b><small>${esc(a)}${x>=1?`<em>Tira ${x}% do dano daqui</em>`:''}</small></span></div>`};
-const leva=(g,L=g.i)=>L.length?`<div class="its">${ordI(L).map(i=>itT(i,g.d,g.ap||g.est)).join('')}</div>`:'<p class="sm dim">Nenhum item marcado.</p>';
+const itX=(i,d,ap)=>d&&!ap&&!i.ap&&/colar|anel|trinket/.test(i.c)?Math.round(corta(i,d)):0,itT=(i,d,ap)=>{const x=itX(i,d,ap),a=[i.ap?`${i.q}, só no apuro`:TI[i.c],i.s,prT(i),i.w].filter(Boolean).join(' · ');return `<div class="it"><span class="ii">${itI(i)}</span><span><b>${esc(i.n)}</b><small>${esc(a)}${x>=1?`<em>Tira ${x}% do dano daqui</em>`:''}</small></span></div>`};
+const leva=(g,L=g.i)=>L.length?`<div class="its">${ordI(L).map(i=>itT(i,g.d,g.ap)).join('')}</div>${L.some(n=>itX(itm(n),g.d,g.ap)>=1)?'<p class="sm dim" style="margin-top:8px">O "tira" é conta do site: a proteção do item em cima do dano desta hunt.</p>':''}`:'<p class="sm dim">Nenhum item marcado.</p>';
 const um_=g=>g.au&&['colar','anel'].some(c=>g.i.map(itm).filter(i=>i.c===c&&!i.ap).length>1)?'<p class="sm dim" style="margin:0 0 8px">Colar e anel, um por vez: o primeiro só protege, o segundo também dá skill.</p>':'';
 const mini=(n,k='')=>{const i=itm(n);return `<span class="ii ${k}" title="${esc(i.n)}">${itI(i)}</span>`};
-const danoT=g=>{const a=Object.entries(g.d||{}).sort((x,y)=>y[1]-x[1]).filter(x=>x[1]>=4);return a.length?`<span class="dl">${a.map(([e,x])=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]}${g.ap||g.est?'':` ${x}%`}</span>`).join('')}</span>`:''};
-const cvs=(v,at)=>`<div class="cvs" role="group" aria-label="Classe">${VK.map(k=>`<button type="button" ${at}="${k}" aria-pressed="${k===v}" title="${VOC[k]}" aria-label="${VOC[k]}">${vi(k)}</button>`).join('')}</div>`;
+// de onde vem o dano: uma barra por elemento, do que dá mais para o que dá menos; o que dá pouco vai junto numa linha
+const dord=d=>Object.entries(d||{}).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]);
+const danB=(d,ap)=>{const a=dord(d);if(!a.length)return '';const M=a[0][1],g=ap?a:a.filter((x,i)=>i<3||x[1]>=8),p=a.filter(x=>!g.includes(x));
+ return `<p class="dn1">Proteja primeiro de ${junta(a.filter((x,i)=>!i||i<3&&(ap||x[1]>=12)).map(x=>`<b>${elN(x[0])}</b>`))}.</p><ol class="dnl${ap?' ap':''}">${g.map(([e,x],i)=>`<li style="--c:${ELEM[e][1]}">${eI(e)}<span>${ELEM[e][0]}</span>${ap?'':`<i><b style="width:${Math.max(3,x/M*100)}%"></b></i>`}<strong>${ap?i+1+'º':x+'%'}</strong></li>`).join('')}</ol>${p.length?`<p class="sm dim">E um pouco de ${junta(p.map(([e,x])=>`${elN(e)} (${x}%)`))}.</p>`:''}`};
+// o mesmo, curto: só os nomes com o número
+const danC=(d,ap)=>`<span class="ecs">${dord(d).filter((x,i)=>i<3||x[1]>=8).map(([e,x],i)=>chip(e,ap?i+1+'º':x+'%')).join('')}</span>`;
+const hf=(u,n)=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`,TST='https://tibiastats.pl/en/hunting-places/';
+// de onde saiu o número do dano
+const danF=(f,x)=>!x?'':(f.md?`Medido em ${x.s} no HuntAnalyser, lido em 22/12. O TibiaStats estima ${junta(dord(f.ts).slice(0,4).map(([e,n])=>`${elN(e)} ${n}%`))}.`:'Estimativa do TibiaStats, pelos ataques dos mobs daqui.')+(f.av?' '+f.av:'');
+const danO='<p class="sm dim">Dano ainda sem número em site confiável.</p>';
+// de onde saiu o elemento, e o aviso quando o guia e o TibiaStats não combinam
+const SRC={g:'Elemento indicado no guia do TibiaPal.',m:'Guia do TibiaPal, junto com a conta das resistências dos mobs daqui.',c:'Sem guia para esta classe aqui: é a conta das resistências dos mobs.',t:'Sem guia para esta classe aqui: é o que mais bate pela conta do TibiaStats.',l:'Escolha do líder da PT.'};
+const eleF=(g,f,v)=>{const b=temB(f)?f.b:null,m=b&&g.src==='g'&&/EK|MS|EM/.test(v)?melhor(v,b):[],x=m.length&&b[m[0]]-Math.max(...g.a.map(e=>b[e]??0))>=15;
+ return `<p class="sm dim">${SRC[g.src]||''}${b&&g.a.some(e=>e in b)?' A porcentagem é do TibiaStats: quanto os mobs daqui tomam a mais ou a menos.':''}</p>${x?`<p class="sm hot">As fontes não combinam: pelo TibiaStats, ${junta(m.map(elN))} bate melhor aqui.</p>`:''}`};
+const fonte=(m,f)=>m.own?'':`<p class="sm dim fo">Fontes: ${junta([Object.values(f.k).some(k=>/[gm]/.test(k[2]))?'elemento no '+hf('https://tibiapal.com/hunting','TibiaPal'):'',f.u?(m.mu?'dano':f.df?'dano e mobs':'mobs')+' no '+hf(TST+f.u+'/','TibiaStats'):'',m.mu?'mobs no '+hf(m.mu,/tibiaroute/.test(m.mu)?'TibiaRoute':'TibiaGG'):f.u?'':'mobs no bestiário do jogo','itens na '+hf('https://www.tibiawiki.com.br/wiki/Amuletos_e_Colares','TibiaWiki BR')].filter(Boolean))}. Conferido em 24/12/2026.</p>`;
+const cvs=(v,at)=>`<div class="cvs" role="group" aria-label="Classe">${VK.map(k=>`<button type="button" ${at}="${k}" aria-pressed="${k===v}" style="--c:var(--${k})">${vi(k)}<span>${VOC[k]}</span></button>`).join('')}</div>`;
+const flB=(m,fs,p)=>fs.length>1?`<div class="fl">${fs.map(x=>`<button type="button" data-f="${m.fl.indexOf(x)}" data-h="${esc(m.t)}" aria-pressed="${x===p}">${x.n}</button>`).join('')}</div>`:'';
+const lvT=(m,f)=>[(f?.lp||m.lp)?`PT ${f?.lp||m.lp}+`:'',(f?.lv||m.lv)?`solo ${f?.lv||m.lv}+`:''].filter(Boolean).join(', ');
 const gBt=(h,k='')=>SRV&&boss()?`<button type="button" ${k} data-gd="${esc(h)}">${temE(mob(h))||GU[gk(h)]?'Ajustar o guia':'Montar o guia'}</button>`:'';
 let gv='';
 function guiaB(h,o){const m=mob(h),v=gv||o||me()?.voc||cv()||'EK';
  if(!m)return SRV&&boss()?`<div class="pn gu"><h3>O que usar</h3><p class="dim">Esta hunt ainda não tem guia. Marque o elemento de cada classe, o que mais dá dano e o que levar, e a PT toda vê aqui.</p><div class="r">${gBt(h,'class="p"')}</div></div>`:'';
- const fs=andar(m,h),p=prin(m,h),g=gia(h,v,p),um=g.src==='l'||fs.length<2,nn=a=>a.map(i=>i.n).join(', ').replace(/, (?=[^,]*$)/,' e '),
-  // andar em que muda alguma coisa do que levar
-  out=g.au?fs.filter(f=>f!==p).map(f=>{const x=gia(h,v,f),e=x.i.filter(n=>!g.i.includes(n)),s=ordI(g.i.filter(n=>!x.i.includes(n)));return e.length||s.length?`<p class="sm" style="margin:10px 0 6px"><b>${f.n}:</b> ${f.sem&&!g.ap?`não tem ${elN(f.sem)}. `:''}${!e.length?`Não precisa de ${nn(s)}.`:s.length?`No lugar de ${nn(s)}, leve:`:'Leve também:'}</p>${e.length?leva(x,e):''}`:''}).join(''):'';
- return `<div class="pn gu"><div class="r sp"><h3>O que usar de ${VOC[v]}</h3>${cvs(v,'data-gv')}</div>
- <div><h4>Bata com</h4>${g.a.length||fs.some(f=>f.k[v])?[...(um?[p]:fs).reduce((M,f)=>{const x=um?g:gia(h,v,f),k=x.a+'|'+x.t;M.has(k)?M.get(k)[1].push(f.n):M.set(k,[x,[f.n]]);return M},new Map()).values()].map(([x,N],_,A)=>`<p>${A.length>1?`<b>${N.join(' e ')}:</b> `:''}${els(x.a)}${x.t?`<br><span class="sm dim">${esc(x.t)}</span>`:''}</p>`).join(''):'<p class="sm dim">O guia não fala desta classe aqui.</p>'}</div>
- ${g.d?`<div><h4>O que mais dá dano em você</h4>${danoT(g)}${!g.ap&&(p.dn||m.dn)?`<p class="sm dim">${fs.length>1&&p.df?p.n+': ':''}${p.dn||m.dn}</p>`:''}</div>`:SRV&&boss()?'<div><h4>O que mais dá dano em você</h4><p class="sm dim">Falta marcar. Com isso o site escolhe o colar, o anel e o imbuement.</p></div>':''}
- <div><h4>O que levar</h4>${um_(g)}${leva(g)}${out}</div>
+ const fs=andar(m,h),fx=m.fl[FLR[m.t]],p=fs.includes(fx)?fx:prin(m,h),g=gia(h,v,p),x=dfs(p,v)[0];
+ return `<div class="pn gu"><h3>O que usar de ${VOC[v]}</h3>${cvs(v,'data-gv')}${flB(m,fs,p)}
+ <div><h4>Bata com</h4>${g.a.length?els(g.a,p.b)+(g.t?`<p>${esc(g.t)}</p>`:'')+eleF(g,p,v):'<p class="sm dim">Nenhuma fonte fala desta classe aqui.</p>'}</div>
+ <div><h4>O que mais dá dano em você</h4>${g.d?danB(g.d,g.ap)+(g.ap?'<p class="sm dim">Ordem marcada pelo líder da PT.</p>':`<p class="sm dim">${danF(p,x)}</p>`):danO+(SRV&&boss()?'<p class="sm dim">Se vocês souberem, marque em Ajustar o guia: com isso o site escolhe o colar, o anel e o imbuement.</p>':'')}</div>
+ <div><h4>O que levar</h4>${um_(g)}${leva(g)}</div>
+ ${mobsF(m,p).length?`<div><h4>Mobs daqui</h4>${mobsN(m,p)}</div>`:''}${fonte(m,p)}
  <div class="r">${m.fl.some(f=>Object.keys(f.m).length)?'<a class="lkk" href="#classes">Ver os números de cada mob</a>':''}${gBt(h)}</div></div>`}
 
 // ---------- classes e mobs
@@ -249,19 +271,16 @@ const avg=(o,e)=>{const i=ORD.indexOf(e);let s=0,n=0;for(const k in o){s+=MOBS[k
 const volta=(o,e)=>Object.keys(o).filter(k=>MOBS[k].v===e);
 const cv=()=>{const c=String(P.cls??'').toUpperCase();return P.cls===''?'':nv(c)||me()?.voc||''};
 const use=()=>{const n=Date.now(),s=new Map();for(const c of L)if(c.e>n){const m=mob(c.hunt);if(m&&!s.has(m.t))s.set(m.t,m)}return s.size?[...s.values()]:HUNTS};
-// quem fica atrás toma dano diferente de quem bloqueia
-const dfs=(m,f,v)=>{const a=f.df||m.df,b=v&&a.length>1?[a[v==='EK'||v==='EM'?0:1]]:a;return f.sem?b.map(d=>({...d,v:Object.fromEntries(Object.entries(d.v).filter(x=>x[0]!==f.sem))})):b};
-const defs=(m,f,v)=>dfs(m,f,v).map(d=>{const t=Object.entries(d.v),s=t.reduce((a,x)=>a+x[1],0);return `<div>${d.n?`<b>${d.n}</b>`:''}${f.sem?'':`<div class="df">${t.map(([e,v])=>`<i style="width:${v/s*100}%;background:${ELEM[e][1]}"></i>`).join('')}</div>`}<div class="dl">${t.map(([e,v])=>`<span><i style="background:${ELEM[e][1]}"></i>${ELEM[e][0]}${f.sem?'':` ${v}%`}</span>`).join('')}</div></div>`}).join('');
-const prot=(m,f,k)=>{const v=dfs(m,f,k)[0].v,a=Object.keys(v).filter(e=>IMB[e]&&v[e]>=9);return `Imbuement que ajuda: ${a.map(e=>`${IMB[e]} (${ELEM[e][0].toLowerCase()})`).join(', ')}.${v.dreno>=10?' Garlic Necklace segura o dreno de vida.':''}`};
+const prot=(f,k)=>{const v=dfs(f,k)[0]?.v||{},a=Object.keys(v).filter(e=>IMB[e]&&v[e]>=9);return a.length?`Imbuement que ajuda: ${a.map(e=>`${IMB[e]} (${elN(e)})`).join(', ')}.${v.dreno>=10?' Garlic Necklace segura o dreno de vida.':''}`:''};
 function cls(){const v=cv();
  ht('cb0',['',...VK].map(k=>`<button data-c="${k}" aria-pressed="${k===v}">${k?`<span style="color:var(--${k});display:flex">${vi(k)}</span>`:''}${k?VOC[k]:'Todas'}</button>`).join(''));
  ht('ct',use().map(m=>{const i=Math.min(FLR[m.t]??Math.max(0,m.fl.findIndex(f=>f.p)),m.fl.length-1),f=m.fl[i],tem=Object.keys(f.m).length>0,G=Object.fromEntries(VK.map(k=>[k,gia(m.t,k,f)])),g=v&&G[v],df=v?null:VK.map(k=>G[k]).find(x=>x.ap);
-  const bars=v&&tem?USA[v].map(e=>[e,avg(f.m,e),volta(f.m,e)]).sort((a,b)=>b[1]-a[1]):[],num=!(g?g.ap:df)&&temD(m);
-  return `<article class="cc pn"><header><div class="r sp"><h3>${esc(m.t)}</h3>${gBt(m.t)}</div>${mobs(m).length?`<div style="margin-top:8px">${thumbs(m)}</div>`:''}${m.fl.length>1?`<div class="fl">${m.fl.map((x,j)=>`<button data-f="${j}" data-h="${esc(m.t)}" aria-pressed="${j===i}">${x.n}</button>`).join('')}</div>`:''}</header>
-  ${v?`<div><p class="dim">${VOC[v]}, bata com</p>${g.a.length?`<p class="big" style="font-size:24px;margin:2px 0 6px">${g.a.map(e=>ELEM[e][0]).join(', ').replace(/, (?=[^,]*$)/,' ou ')}</p>`:'<p style="margin-top:4px">O guia não fala desta classe aqui.</p>'}${g.t?`<p>${esc(g.t)}</p>`:''}${bars.length?`<div style="margin-top:12px">${bars.map(([e,n,b])=>`<div class="bx"><span>${ELEM[e][0]}</span><span class="tk"><i style="width:${Math.min(100,n/1.4)}%;background:${ELEM[e][1]}"></i></span><b>${n}%</b>${b.length?`<small class="hot">${b.map(x=>x.split(' ')[0]).join(' e ')} devolve</small>`:''}</div>`).join('')}</div>`:''}${g.a.length?`<p class="sm dim" style="margin-top:8px">${{g:'Indicação de guia'+(tem?', conferida com as resistências.':' (TibiaPal).'),c:'Conta feita pelas resistências. Não achei guia desta classe aqui.',l:'Escolha do líder da PT.'}[g.src]}</p>`:''}</div>`
-  :`<div style="display:grid;gap:14px">${VK.map(k=>`<div class="ck"><span class="vo" style="--c:var(--${k})">${vi(k)}${VOC[k]}</span><div>${G[k].a.length?els(G[k].a):'<span class="sm dim">O guia não fala desta classe.</span>'}${G[k].t?`<p class="sm dim">${esc(G[k].t)}</p>`:''}${G[k].i.length?`<button class="mi" data-c="${k}" title="Ver o que levar de ${VOC[k]}" aria-label="Ver o que levar de ${VOC[k]}">${ordI(G[k].i).slice(0,9).map(i=>mini(i.n)).join('')}</button>`:''}</div></div>`).join('')}</div>`}
-  ${num?`<div style="display:grid;gap:12px"><b style="font-size:18px">${v?'Defenda, '+VOC[v]:'O que mais bate em vocês'}</b>${defs(m,f,v)}<p class="sm">${prot(m,f,v)}</p><p class="sm dim">${f.dn||m.dn}</p></div>`:g?.d||df?`<div><b style="font-size:18px">O que mais dá dano</b><div style="margin-top:6px">${danoT(g||df)}</div></div>`:SRV&&boss()?'<div><b style="font-size:18px">O que mais dá dano</b><p class="sm dim" style="margin-top:4px">Falta marcar. Toque em Ajustar o guia: com isso o site escolhe o colar, o anel e o imbuement.</p></div>':''}
-  ${v?`<div><b style="font-size:18px">O que levar</b><div style="margin-top:8px">${um_(g)}${leva(g)}</div></div>`:''}</article>`}).join(''));
+  const bars=v&&(tem||temB(f))?USA[v].map(e=>[e,tem?avg(f.m,e):100+(f.b[e]??0),tem?volta(f.m,e):[]]).sort((a,b)=>b[1]-a[1]):[],num=!(g?g.ap:df)&&!!f.df?.length;
+  return `<article class="cc pn"><header><div class="r sp"><h3>${esc(m.t)}</h3>${gBt(m.t)}</div>${mobsF(m,f).length?`<div style="margin-top:8px">${thumbs(m,f)}</div>`:''}${flB(m,m.fl,f)}</header>
+  ${v?`<div><p class="dim">${VOC[v]}, bata com</p>${g.a.length?`<p class="big" style="font-size:24px;margin:2px 0 6px">${g.a.map(e=>ELEM[e][0]).join(', ').replace(/, (?=[^,]*$)/,' ou ')}</p>`:'<p style="margin-top:4px">Nenhuma fonte fala desta classe aqui.</p>'}${g.t?`<p>${esc(g.t)}</p>`:''}${bars.length?`<ol class="dnl bt">${bars.map(([e,n,b])=>`<li style="--c:${ELEM[e][1]}">${eI(e)}<span>${ELEM[e][0]}</span><i><b style="width:${Math.min(100,n/1.4)}%"></b></i><strong>${n}%</strong>${b.length?`<small class="hot">${b.map(x=>x.split(' ')[0]).join(' e ')} devolve</small>`:''}</li>`).join('')}</ol>`:''}${g.a.length?`<div style="margin-top:8px">${eleF(g,f,v)}</div>`:''}</div>`
+  :`<div style="display:grid;gap:14px">${VK.map(k=>`<div class="ck"><span class="vo" style="--c:var(--${k})">${vi(k)}${VOC[k]}</span><div>${G[k].a.length?els(G[k].a,f.b):'<span class="sm dim">Nenhuma fonte fala desta classe.</span>'}${G[k].t?`<p class="sm dim">${esc(G[k].t)}</p>`:''}${G[k].i.length?`<button class="mi" data-c="${k}" title="Ver o que levar de ${VOC[k]}" aria-label="Ver o que levar de ${VOC[k]}">${ordI(G[k].i).slice(0,9).map(i=>mini(i.n)).join('')}</button>`:''}</div></div>`).join('')}</div>`}
+  ${num?`<div style="display:grid;gap:12px"><b style="font-size:18px">${v?'O que mais dá dano em você':'O que mais dá dano em vocês'}</b>${dfs(f,v).map(d=>`<div>${d.n?`<p><b>${d.n}</b></p>`:''}${danB(d.v)}<p class="sm dim" style="margin-top:6px">${danF(f,d)}</p></div>`).join('')}${prot(f,v)?`<p class="sm">${prot(f,v)}</p>`:''}</div>`:g?.d||df?`<div><b style="font-size:18px">O que mais dá dano</b><div style="margin-top:6px">${danB((g||df).d,true)}</div></div>`:`<div><b style="font-size:18px">O que mais dá dano</b>${danO}${SRV&&boss()?'<p class="sm dim">Se vocês souberem, marque em Ajustar o guia: com isso o site escolhe o colar, o anel e o imbuement.</p>':''}</div>`}
+  ${v?`<div><b style="font-size:18px">O que levar</b><div style="margin-top:8px">${um_(g)}${leva(g)}</div></div>`:''}${m.own?'':`<div>${fonte(m,f)}</div>`}</article>`}).join(''));
  const up=as&&boss();
  ht('mb',use().filter(m=>mobs(m).some(n=>MOBS[n])).map(m=>`<article class="cc pn"><header><h3>${m.t}</h3></header>${mobs(m).filter(n=>MOBS[n]).map(n=>{const b=MOBS[n],pc=up?`<label class="pic" title="Trocar a foto de ${esc(n)}">${inner(n)}<input type="file" data-p="${esc(n)}" aria-label="Foto de ${esc(n)}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`:`<span class="pic">${inner(n)}</span>`;
   return `<div class="mb">${pc}<div><b style="font-size:18px">${n}</b><p class="sm dim">${b.hp.toLocaleString('pt-BR')} HP, ${b.xp.toLocaleString('pt-BR')} XP</p>${b.v?`<p class="sm hot">Devolve ${ELEM[b.v][0].toLowerCase()}</p>`:''}<div class="r"><a class="lkk sm" href="https://www.tibiawiki.com.br/wiki/${n.replace(/ /g,'_')}" target="_blank" rel="noopener">Ver na TibiaWiki BR</a>${up&&IM[key(n)]?`<button data-z="${esc(n)}" style="min-height:36px;padding:0 10px;font-size:14px">Tirar foto</button>`:''}</div></div>
@@ -534,10 +553,13 @@ const FI=['hunt','code','day','mode','sa','sb','ca','cb','st','note'];
 // escolher a hunt: as que a PT já marcou, as que o líder criou e as do guia, com busca
 let hlA=false;
 const nomesH=()=>{const s=new Map(),add=(n,k)=>{const x=norm(n);if(n&&!s.has(x))s.set(x,[n,k])};[...L].sort((a,b)=>b.s-a.s).forEach(c=>add(c.hunt,'Vocês já marcaram'));Object.values(GU).forEach(g=>add(g.n,'Criada por vocês'));NOMES.forEach(n=>add(n,''));return [...s.values()]};
-function hl_(){const v=$('hunt').value.trim(),q=norm(v),all=nomesH(),ig=all.some(x=>norm(x[0])===q),a=!q?all:all.filter(x=>norm(x[0]).includes(q)||norm(mob(x[0])?.mb?.join(' ')||'').includes(q)||mob(x[0])&&mobs(mob(x[0])).some(n=>norm(n).includes(q)));
- $('hl').hidden=!hlA;if(hlA)ht('hl',a.map(([n,k])=>{const m=mob(n);return `<button type="button" data-hn="${esc(n)}" aria-pressed="${norm(n)===q}">${cover(n,'s')}<span><b>${esc(n)}</b><small>${[k,m?.lv?`level ${m.lv}+`:'',m?.c].filter(Boolean).join(', ')||(m?'':'Sem guia ainda')}</small></span>${m&&(temE(m)||GU[gk(n)])?(ok=>`<i class="${ok?'ok':''}">${ok?'Guia completo':'Elementos'}</i>`)(temD(m)||GU[gk(n)]):''}</button>`}).join('')+(q&&!ig?`<button type="button" data-hn="${esc(v)}" class="nova">${cover(v,'s')}<span><b>Usar "${esc(v)}"</b><small>Hunt fora da lista: você monta o guia</small></span></button>`:''));hsum()}
+function hl_(){const v=$('hunt').value.trim(),q=norm(v),all=nomesH(),ig=all.some(x=>norm(x[0])===q),pn=x=>norm(x[0]).includes(q),a=!q?all:[...all.filter(pn),...all.filter(x=>!pn(x)&&mob(x[0])&&mobs(mob(x[0])).some(n=>norm(n).includes(q)))];
+ $('hl').hidden=!hlA;if(hlA)ht('hl',a.map(([n,k])=>{const m=mob(n);return `<button type="button" data-hn="${esc(n)}" aria-pressed="${norm(n)===q}">${cover(n,'s')}<span><b>${esc(n)}</b><small>${[k,m?lvT(m,prin(m,n)):'',m?.c].filter(Boolean).join(', ')||(m?'':'Sem guia ainda')}</small></span>${m?(ok=>`<i class="${ok?'ok':''}">${ok?'Guia completo':temE(m)?'Falta o dano':'Só os mobs'}</i>`)(temE(m)&&temD(m)||GU[gk(n)]):''}</button>`}).join('')+(q&&!ig?`<button type="button" data-hn="${esc(v)}" class="nova">${cover(v,'s')}<span><b>Usar "${esc(v)}"</b><small>Hunt fora da lista: você monta o guia</small></span></button>`:''));hsum()}
 function hsum(){const n=$('hunt').value.trim(),m=n&&!hlA?mob(n):null;if(!n||hlA)return ht('hr2','');
- const f=m&&prin(m,n);ht('hr2',`<div class="hs_"><div class="r sp"><span class="r">${cover(n,'s')}<b>${esc(n)}</b></span><button type="button" data-hn="">Trocar</button></div>${m?`<ul>${VK.map(v=>{const g=gia(n,v,f);return `<li>${vi(v)}<span>${g.a.length?els(g.a):'<span class="sm dim">Falta o elemento</span>'}</span><span class="mi">${ordI(g.i).filter(i=>/colar|anel/.test(i.c)&&!i.ap).slice(0,3).map(i=>mini(i.n)).join('')}</span></li>`}).join('')}</ul>${gBt(n)}`:`<p class="sm dim">Esta hunt ainda não tem guia.${SRV&&boss()?' Escolha o elemento de cada classe, o que mais dá dano e o que levar.':''}</p>${gBt(n,'class="p"')}`}</div>`)}
+ const f=m&&prin(m,n),G=m&&Object.fromEntries(VK.map(v=>[v,gia(n,v,f)])),ap=G&&VK.map(v=>G[v]).find(g=>g.ap),D=!m?[]:ap?[{v:ap.d}]:dfs(f);
+ ht('hr2',`<div class="hs_"><div class="r sp"><span class="r">${cover(n,'s')}<span><b>${esc(n)}</b>${m?`<small>${esc([f.n,lvT(m,f),m.c].filter(Boolean).join(', '))}</small>`:''}</span></span><button type="button" data-hn="">Trocar</button></div>${m?`${mobsF(m,f).length?mobsN(m,f):''}
+ <div><h4>O que mais dá dano em vocês</h4>${D.length?D.map(d=>`<p class="dc_">${d.n?`<span class="sm">${d.n}</span>`:''}${danC(d.v,!!ap)}</p>`).join(''):danO}</div>
+ <div><p class="hsh"><span>Classe e elemento</span><span>Colar e anel</span></p><ul>${VK.map(v=>{const g=G[v];return `<li style="--c:var(--${v})">${vi(v)}<span><b>${VOC[v]}</b>${g.a.length?els(g.a):'<span class="sm dim">Falta o elemento</span>'}</span><span class="mi">${ordI(g.i).filter(i=>/colar|anel/.test(i.c)&&!i.ap).slice(0,3).map(i=>mini(i.n)).join('')}</span></li>`}).join('')}</ul></div>${gBt(n)}`:`<p class="sm dim">Esta hunt ainda não tem guia.${SRV&&boss()?' Escolha o elemento de cada classe, o que mais dá dano e o que levar.':''}</p>${gBt(n,'class="p"')}`}</div>`)}
 const hpega=n=>{$('hunt').value=n;hlA=!n;hl_();if(!n&&matchMedia('(hover:hover)').matches)$('hunt').focus({preventScroll:true})};
 $('hunt').onfocus=()=>{if(!hlA&&!$('hunt').value){hlA=true;hl_()}};$('hunt').oninput=()=>{hlA=true;hl_()};
 $('hunt').onkeydown=e=>{if(e.key!=='Enter'||!hlA)return;const q=norm($('hunt').value.trim()),b=$('hl').querySelector('button');if(b&&q){e.preventDefault();hpega((nomesH().find(x=>norm(x[0])===q)||[b.dataset.hn])[0])}};
@@ -574,10 +596,10 @@ $('cx').onclick=()=>$('dg').close();$('add').onclick=()=>open_();
 let ge=null;
 function gEd(h){const m=mob(h),n=m?.t||h;ge={n,id:gk(h),v:gv||me()?.voc||'EK',q:'',c:'',add:false,k:JSON.parse(JSON.stringify(GU[gk(h)]?.k||{}))};ge.o=JSON.stringify(ge.k);$('gdx').textContent='Voltar';gDr();if(!$('gd').open)$('gd').showModal();$('gd').scrollTop=0}
 // o que vale agora para a classe aberta: o que foi mexido ou o do site
-function gNow(v=ge.v){const m=base(ge.n),f=m?prin(m,ge.n):null,b=f?.k?.[v],u=ge.k[v]||{},df=temD(m)?dfs(m,f,v)[0]?.v:null,dd=df?Object.entries(df).sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>=9).map(x=>x[0]).slice(0,5):[],
+function gNow(v=ge.v){const m=base(ge.n),f=m?prin(m,ge.n):null,b=bate(f,v),u=ge.k[v]||{},df=dfs(f,v)[0]?.v||null,dd=dord(df).filter(x=>x[1]>=9&&x[0]!=='afoga').map(x=>x[0]).slice(0,5),
  d=u.d||dd,D=u.d?(u.d.length?Object.fromEntries(u.d.map((e,i)=>[e,PES[u.d.length-1][i]])):null):df;return{a:u.a||(b?b[0]:[]),d,D,ap:!!u.d,i:u.i||rec(v,D,b?.[3]||[]),au:!u.i,t:u.t??(u.a||!b?'':b[1])}}
 const gSet=(c,x)=>{(ge.k[ge.v]??={})[c]=x;gDr()};
-function gDr(){const v=ge.v,g=gNow(),m=base(ge.n),up=as&&boss(),ch=(c,a)=>`<div class="r che">${Object.keys(ELEM).filter(e=>c==='d'||e!=='dreno').map(e=>{const i=a.indexOf(e);return `<button type="button" data-ge="${c}" data-e="${e}" aria-pressed="${i>=0}" style="--c:${ELEM[e][1]}"><i></i>${ELEM[e][0]}${i>=0&&a.length>1?`<b>${i+1}º</b>`:''}</button>`}).join('')}</div>`;
+function gDr(){const v=ge.v,g=gNow(),m=base(ge.n),up=as&&boss(),ch=(c,a)=>`<div class="r che">${Object.keys(ELEM).filter(e=>e!=='afoga'&&(c==='d'||e!=='dreno')).map(e=>{const i=a.indexOf(e);return `<button type="button" data-ge="${c}" data-e="${e}" aria-pressed="${i>=0}" style="--c:${ELEM[e][1]}">${eI(e)}${ELEM[e][0]}${i>=0&&a.length>1?`<b>${i+1}º</b>`:''}</button>`}).join('')}</div>`;
  $('gdt').textContent=ge.n;ht('gdf',up?`<label class="pic s" title="Foto da hunt">${cover(ge.n,'s')}<input type="file" data-p="${esc('hunt '+ge.n)}" aria-label="Foto da hunt ${esc(ge.n)}" accept="image/png,image/gif,image/jpeg,image/webp"></label>`:cover(ge.n,'s'));
  ht('gdc',VK.map(k=>`<button type="button" data-gc="${k}" aria-pressed="${k===v}" style="--c:var(--${k})"><span class="of">${vi(k)}</span>${VOC[k]}${ge.k[k]&&Object.keys(ge.k[k]).length?'<i title="Mexido por vocês"></i>':''}</button>`).join(''));
  ht('gda',`<h3>Bata com</h3><p class="sm dim">O primeiro que você marcar é o principal.${m&&andar(m,ge.n).length>1?' O que você marcar aqui vale para todos os andares.':''}</p>${ch('a',g.a)}`);
@@ -597,7 +619,7 @@ function gBo(k){const g=gNow();
 $('gdn').oninput=()=>{(ge.k[ge.v]??={}).t=$('gdn').value.slice(0,200)};$('gdq').oninput=()=>gPk();
 const gSai=()=>{if(!ge||JSON.stringify(ge.k)===ge.o||$('gdx').textContent!=='Voltar')return true;$('gdx').textContent='Sair sem salvar';toast('Você mexeu no guia e ainda não salvou.');return false};
 $('gdx').onclick=()=>{if(gSai())$('gd').close()};$('gd').addEventListener('cancel',e=>{if(!gSai())e.preventDefault()});$('gd').addEventListener('close',()=>{const n=ge?.n;ge=null;if($('dg').open)hl_();if(sid)rsh()});
-$('gds').onclick=async()=>{const k={};for(const v of VK){const u=ge.k[v],o={};if(!u)continue;for(const c of['a','d','i'])if(u[c])o[c]=u[c];if(u.t!==undefined&&u.t.trim()!==((m=>m&&prin(m,ge.n).k[v]?.[1])(base(ge.n))||''))o.t=u.t.trim();if(Object.keys(o).length)k[v]=o}
+$('gds').onclick=async()=>{const k={};for(const v of VK){const u=ge.k[v],o={};if(!u)continue;for(const c of['a','d','i'])if(u[c])o[c]=u[c];if(u.t!==undefined&&u.t.trim()!==((m=>m&&bate(prin(m,ge.n),v)?.[1])(base(ge.n))||''))o.t=u.t.trim();if(Object.keys(o).length)k[v]=o}
  const n=ge.n,id=ge.id,novo=!mob(n);if(!Object.keys(k).length&&!novo){if(!GU[id])return $('gd').close();if(await save('guias/'+id,'delete')){$('gd').close();toast('Guia do site de volta: '+n)}return}
  $('gds').disabled=true;const ok=await save('guias/'+id,'set',{n,k});$('gds').disabled=false;if(ok){$('gd').close();toast(`Guia salvo: ${n}. A PT toda já vê.`)}};
 $('gdr').onclick=async()=>{const o=GU[ge.id],id=ge.id,n=ge.n;if(o&&await save('guias/'+id,'delete')){$('gd').close();toast(base(n)?'Guia do site de volta: '+n:'Guia apagado: '+n,()=>save('guias/'+id,'set',{n:o.n,k:o.k}))}};
@@ -670,7 +692,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.mx){const m=MR[d.mx];if(m&&await save('members/'+m.id,'delete'))toast(m.nick+' saiu da lista.',()=>save('members/'+m.id,'set',{...m.raw}))}
  else if(d.z){const k=key(d.z),o=IM[k];if(await save('mobs/'+k,'delete'))as?.delete(o).catch(()=>{})}
  else if('c'in d){P.cls=d.c;keep();cls()}
- else if('f'in d){FLR[d.h]=+d.f;cls()}
+ else if('f'in d){FLR[d.h]=+d.f;cls();if(sid)rsh()}
  else if('w'in d){who=d.w;TC.clear();list()}
  else if('aw'in d){P.aw=d.aw;keep();avisos()}
  else if(d.l){const m=+d.l;P.leads=P.leads.includes(m)?P.leads.filter(x=>x!==m):[...P.leads,m];keep();avisos()}
