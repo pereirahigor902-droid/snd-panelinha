@@ -68,6 +68,9 @@ const TABELAS = [
   'CREATE TABLE IF NOT EXISTS fotos(id TEXT PRIMARY KEY, tipo TEXT NOT NULL, b TEXT NOT NULL)',
   "INSERT OR IGNORE INTO meta(k,v) VALUES('v','1')"
 ];
+// XP de cada personagem por dia de Tibia: a primeira leitura do dia (a, na hora ta, com o level la), a última (b, tb, lb) e de onde veio (f: h = ranking do Tibia, exata; l = conta pelo level)
+const XP_T = 'CREATE TABLE IF NOT EXISTS xp(k TEXT NOT NULL, dia TEXT NOT NULL, n TEXT NOT NULL, a INTEGER NOT NULL, ta INTEGER NOT NULL, la INTEGER NOT NULL, b INTEGER NOT NULL, tb INTEGER NOT NULL, lb INTEGER NOT NULL, f TEXT NOT NULL, PRIMARY KEY(k,dia))';
+TABELAS.push(XP_T);
 const abre = env => {
   if (!env.DB) throw new Erro(503, 'banco', 'O banco de dados ainda não foi ligado ao site.');
   return pronto ??= env.DB.batch(TABELAS.map(s => env.DB.prepare(s))).catch(e => { pronto = null; throw e; });
@@ -375,6 +378,97 @@ async function niveis(env, todosOs) {
   return { n: q.length, ok, nao };
 }
 
+// ---------- XP de cada dia
+// O Tibia monta o ranking de experiência (highscores) de hora em hora, com a XP exata do top 1000 de cada mundo. A TibiaData só deixa ler o ranking de todas as vocações juntas.
+// Quando já deve ter ranking novo, a rodada procura cada membro nele. O site guarda a página de cada um, então costuma bastar uma página por pessoa.
+// Quem está fora do top 1000 entra pela conta do level (f = 'l'), que é só uma estimativa: a XP mínima do level em que a pessoa está.
+// O dia de Tibia vai de um server save (10:00 em Berlim) ao outro. A XP de um dia é a primeira leitura do dia seguinte menos a primeira dele.
+const comXP = async (env, f) => { try { return await f() } catch (e) { if (!/no such table/i.test(e?.message || '')) throw e; await env.DB.prepare(XP_T).run(); return f() } };
+const BERLIM = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' });
+const diaTibia = t => { const o = {}; for (const x of BERLIM.formatToParts(t)) o[x.type] = +x.value; return new Date(Date.UTC(o.year, o.month - 1, o.day - (o.hour < 10 ? 1 : 0))).toISOString().slice(0, 10); };
+const xpDoLevel = l => (50 * l ** 3 - 300 * l ** 2 + 850 * l - 600) / 3;
+const lerJson = s => { try { return obj(JSON.parse(s || '{}')) } catch { return {} } };
+// uma página do ranking: quando o Tibia montou (t), quantas páginas tem e a lista [nome em minúsculas, level, xp, nome]
+async function ranking(env, w, p) {
+  try {
+    const r = await API(env, `highscores/${encodeURIComponent(w)}/experience/all/`, p);
+    if (!r.ok) return null;
+    const j = await r.json(), h = j?.highscores, l = h?.highscore_list;
+    if (!Array.isArray(l) || !l.length) return null;
+    return { t: (Date.parse(j.information?.timestamp) || Date.now()) - int(h.highscore_age, 0, 1440) * 6e4, tot: int(h.highscore_page?.total_pages, 1, 40), l: l.map(e => [String(e?.name ?? '').toLowerCase(), int(e?.level, 0, 9999), Math.max(0, Math.floor(+e?.value) || 0), txt(e?.name, 30)]) };
+  } catch { return null }
+}
+// O banco guarda em meta 'xp': t = hora do último ranking lido, c = última procura, p = página de cada um (0 = fora do top 1000),
+// m = menor level de cada mundo no ranking e v = versão, que muda a cada XP nova (quem está com a aba aberta só baixa de novo quando ela muda)
+async function experiencia(env) {
+  const agora = Date.now(), MIN = 6e4;
+  const [me, mt, mx] = await env.DB.batch([env.DB.prepare('SELECT d FROM docs WHERE p>=? AND p<?').bind('members/', 'members0'), env.DB.prepare("SELECT v FROM meta WHERE k='tibia'"), env.DB.prepare("SELECT v FROM meta WHERE k='xp'")]);
+  const st = lerJson(mt.results[0]?.v), es = lerJson(mx.results[0]?.v), antes = JSON.stringify(es), pg = es.p = obj(es.p), mn = es.m = obj(es.m), alvos = [];
+  // o personagem principal de cada um, com o mundo e o level que a rodada dos levels acabou de ler
+  for (const r of me.results) {
+    const n = txt(JSON.parse(r.d).nick, 30), k = n.toLowerCase(), s = st[k];
+    if (n && Array.isArray(s) && s[0] && s[3] > 0 && !alvos.some(x => x.k === k)) alvos.push({ k, n, w: s[0], l: int(s[3], 1, 9999) });
+  }
+  for (const k of Object.keys(pg)) if (!alvos.some(x => x.k === k)) delete pg[k];
+  const leu = [], ult = +es.t || 0;
+  // quem pode estar no ranking: já achado, ainda não procurado, ou que já tem level para entrar
+  const quer = alvos.filter(x => pg[x.k] !== 0 || !(mn[x.w] > 0) || x.l >= mn[x.w]);
+  if (quer.length && agora - ult >= 61 * MIN && agora - (+es.c || 0) >= 4 * MIN) {
+    es.c = agora;
+    const cache = new Map();
+    let gasto = 0, novo = 0, velho = false, falta = false;
+    // no máximo 14 páginas por rodada (o plano grátis deixa 50 pedidos e a rodada dos levels usa até 10); quem sobrar fica para a próxima
+    const pede = async (w, p) => { const c = w + '|' + p; if (cache.has(c)) return cache.get(c); if (gasto >= 14) return null; gasto++; const r = await ranking(env, w, p); cache.set(c, r); if (r && p >= r.tot) mn[w] = r.l[r.l.length - 1][1]; return r; };
+    for (const x of quer.sort((a, b) => (pg[b.k] > 0) - (pg[a.k] > 0))) {
+      // o ranking vai do maior level para o menor. Começa pela página guardada (ou pelo meio) e vai pelo level; o level de agora pode estar 1 ou 2 acima do que o ranking mostra
+      let lo = 1, hi = 20, p = pg[x.k] > 0 ? pg[x.k] : 10, achou = null, fora = false, viz = null;
+      const viu = new Set();
+      for (let i = 0; i < 8 && !achou && !fora; i++) {
+        viu.add(p);
+        const r = await pede(x.w, p);
+        if (!r) break;
+        // a primeira página da rodada diz se o ranking já é novo (a TibiaData guarda cada página por 15 min)
+        if (!novo) { if (r.t <= ult + 10 * MIN) { velho = true; break } novo = r.t; }
+        hi = Math.min(hi, r.tot);
+        const j = r.l.findIndex(e => e[0] === x.k), top = r.l[0][1], fim = r.l[r.l.length - 1][1];
+        if (j >= 0) { achou = [r.l[j], r.t, p]; break }
+        // o level bate com esta página e o nome não está nela: só pode estar na vizinha de mesmo level
+        if (!viz && x.l - 2 <= top && x.l >= fim) viz = [x.l >= top - 1 ? p - 1 : 0, x.l <= fim + 2 ? p + 1 : 0].filter(v => v >= 1 && v <= r.tot && !viu.has(v));
+        if (viz) { if (viz.length) p = viz.shift(); else fora = true; continue }
+        if (x.l - 2 > top) hi = p - 1; else lo = p + 1;
+        if (lo > hi) { fora = true; break }
+        p = i === 0 && pg[x.k] > 0 ? Math.min(hi, Math.max(lo, x.l - 2 > top ? p - 1 : p + 1)) : Math.floor((lo + hi) / 2);
+        if (viu.has(p)) fora = true;
+      }
+      if (velho) break;
+      if (achou) { const [e, t, pa] = achou; pg[x.k] = pa; leu.push([x.k, e[3] || x.n, t, e[2], e[1], 'h']); }
+      else if (fora) pg[x.k] = 0;
+      else { falta = true; if (!novo) break; } // a TibiaData não respondeu nem a primeira página: tenta de novo na próxima rodada
+    }
+    // ranking novo lido por inteiro: só volta a procurar daqui a uma hora
+    if (novo && !velho && !falta) es.t = Math.max(ult, novo);
+  }
+  // fora do top 1000: vale o level de agora
+  for (const x of alvos) if (pg[x.k] === 0) leu.push([x.k, x.n, agora, xpDoLevel(x.l), x.l, 'l']);
+  // grava a leitura no dia dela. Mesmo dia e mesma fonte: só troca a última leitura. Pelo level, só grava quando o level muda; a leitura exata sempre vale mais que a estimada
+  let mudou = false;
+  if (leu.length) {
+    const s = 'INSERT INTO xp(k,dia,n,a,ta,la,b,tb,lb,f) VALUES(?1,?2,?3,?4,?5,?6,?4,?5,?6,?7) ON CONFLICT(k,dia) DO UPDATE SET n=excluded.n, a=CASE WHEN xp.f=excluded.f THEN xp.a ELSE excluded.a END, ta=CASE WHEN xp.f=excluded.f THEN xp.ta ELSE excluded.ta END, la=CASE WHEN xp.f=excluded.f THEN xp.la ELSE excluded.la END, b=excluded.b, tb=excluded.tb, lb=excluded.lb, f=excluded.f WHERE (excluded.tb>xp.tb OR excluded.f=\'h\' AND xp.f=\'l\') AND (excluded.f=\'h\' OR xp.f<>excluded.f OR excluded.lb<>xp.lb)';
+    mudou = (await env.DB.batch(leu.map(([k, n, t, x, l, f]) => env.DB.prepare(s).bind(k, diaTibia(t), n, x, t, l, f)))).some(r => r.meta.changes > 0);
+  }
+  if (mudou) es.v = (+es.v || 0) + 1;
+  if (JSON.stringify(es) !== antes) await env.DB.prepare("INSERT INTO meta(k,v) VALUES('xp',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(es)).run();
+  return { n: alvos.length, h: leu.filter(x => x[5] === 'h').length, l: leu.filter(x => x[5] === 'l').length };
+}
+// o que a aba XP mostra: as leituras dos últimos 400 dias de cada personagem. Sem XP nova desde a última vez (v), responde vazio
+async function xpLe(env, v) {
+  const es = lerJson((await env.DB.prepare("SELECT v FROM meta WHERE k='xp'").first())?.v);
+  if (v === String(+es.v || 0)) return json(null, 204);
+  const x = await env.DB.prepare('SELECT k,dia,n,a,ta,la,b,tb,lb,f FROM xp WHERE dia>=? ORDER BY k,dia').bind(diaTibia(Date.now() - 400 * 864e5)).all(), p = {};
+  for (const r of x.results) { const o = p[r.k] ??= { n: r.n, r: [] }; o.n = r.n; o.r.push([r.dia, r.a, r.b, r.la, r.lb, r.f, r.ta, r.tb]); }
+  return json({ v: +es.v || 0, t: +es.t || 0, c: +es.c || 0, hoje: diaTibia(Date.now()), m: obj(es.m), p });
+}
+
 // ---------- fotos de mobs e outfits
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
 const tipoFoto = u => { const h = hex(u.slice(0, 12)); return h.startsWith('89504e47') ? 'png' : h.startsWith('47494638') ? 'gif' : h.startsWith('ffd8ff') ? 'jpg' : h.startsWith('52494646') && h.slice(16) === '57454250' ? 'webp' : ''; };
@@ -411,6 +505,11 @@ async function api(req, env, url) {
     return json(await tudo(env, w.id));
   }
   if (r === 'foto') return foto(req, env, w, url);
+  if (r === 'xp' && req.method === 'GET') {
+    if (w.vazio) return json({ v: 0, t: 0, c: 0, hoje: diaTibia(Date.now()), m: {}, p: {} });
+    if (!w.ok) throw new Erro(403, 'convite', 'Abra o site pelo link de convite da guild.');
+    return comXP(env, () => xpLe(env, url.searchParams.get('v')));
+  }
   if (r === 'nick' && req.method === 'GET') {
     if (!w.vazio && !w.ok) throw new Erro(403, 'convite', 'Abra o site pelo link de convite da guild.');
     await freia(env, 'nk:' + await rede(req), 80, 9e5);
@@ -489,7 +588,10 @@ const saida = {
       return /limit/i.test(e?.message || '') ? json({ erro: 'limite', msg: 'O limite grátis de hoje acabou. O site volta sozinho às 21h.' }, 503) : json({ erro: 'servidor', msg: 'Não deu para salvar agora. Tente de novo em alguns segundos.' }, 500);
     }
   },
-  // de 5 em 5 minutos: levels, mortes e quem está online
-  async scheduled(ev, env) { await comBanco(env, () => niveis(env)); }
+  // de 5 em 5 minutos: levels, mortes e quem está online; depois a XP, que nunca atrapalha a rodada dos levels
+  async scheduled(ev, env) {
+    try { await comBanco(env, () => niveis(env)); }
+    finally { await comXP(env, () => experiencia(env)).catch(e => console.error(e?.stack || e)); }
+  }
 };
 export { saida as default };

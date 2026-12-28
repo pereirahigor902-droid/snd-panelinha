@@ -53,6 +53,7 @@ const F=window.SND={eu:null,vazio:false,convite:'',
  visto:()=>ol.t&&Date.now()-ol.em<96e4?ol.em:0,
  online:n=>!!F.visto()&&ol.n.has(n.toLowerCase()),
  niveis:async()=>{const r=await api('niveis','POST',{});recebe(r);return r},
+ xp:v=>api('xp?v='+v), // XP de cada dia; null quando nada mudou desde a versão v
  zerar:async id=>recebe(await api('zerar','POST',{id})),
  novoConvite:async()=>{recebe(await api('convite','POST',{}));guarda(LI,cv=F.convite)},
  link:()=>location.origin+'/?c='+F.convite};

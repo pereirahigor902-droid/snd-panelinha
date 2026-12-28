@@ -36,8 +36,9 @@ nav .w{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 nav a{flex:none;display:flex;align-items:center;min-height:48px;padding:3px 14px 0;color:var(--dim);text-decoration:none;font-size:17px;border-bottom:3px solid transparent}
 nav a:hover{color:#fff}nav a[aria-current]{color:#fff;border-color:var(--cy)}
 #q{flex:0 1 200px}
-@media(max-width:560px){nav .w{padding-inline:4px;gap:0;justify-content:space-between}nav a{padding-inline:6px;font-size:15px}.bar h1{font-size:20px}#me{max-width:150px}#fw{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,auto);gap:6px;width:100%}#fw button{flex-direction:column-reverse;gap:0;min-height:54px;padding:4px 2px;font-size:14px;line-height:1.3}#fw b{background:none;padding:0;font-size:18px}}
-@media(max-width:380px){#hero .ans button{font-size:15px;gap:4px}#hero .ans [data-a=v]{font-size:16px}#hero .ans .ic{width:17px;height:17px}.lb>button .ic{display:none}.bar h1{font-size:18px}#hp .sl,#hr .sl{font-size:12px}#hp>header{gap:8px}#hp #add{padding:0 10px}.seg button{padding:0 9px!important}#fw button{font-size:13px}.bar{gap:8px}#me{max-width:122px;padding:0 9px}nav a{font-size:14px;padding-inline:5px}}
+@media(max-width:560px){nav .w{padding-inline:4px;gap:0;justify-content:space-between}nav a{padding-inline:4px;font-size:15px}.bar h1{font-size:20px}#me{max-width:150px}#fw{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,auto);gap:6px;width:100%}#fw button{flex-direction:column-reverse;gap:0;min-height:54px;padding:4px 2px;font-size:14px;line-height:1.3}#fw b{background:none;padding:0;font-size:18px}}
+@media(max-width:380px){#hero .ans button{font-size:15px;gap:4px}#hero .ans [data-a=v]{font-size:16px}#hero .ans .ic{width:17px;height:17px}.lb>button .ic{display:none}.bar h1{font-size:18px}#hp .sl,#hr .sl{font-size:12px}#hp>header{gap:8px}#hp #add{padding:0 10px}.seg button{padding:0 9px!important}#fw button{font-size:13px}.bar{gap:8px}#me{max-width:122px;padding:0 9px}nav a{font-size:14px;padding-inline:3px}}
+@media(max-width:350px){nav a{font-size:13px;padding-inline:2px}}
 @media(max-width:760px){#q{flex:1 1 100%}}
 
 #rl{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:12px max(16px,3vw);background:#0c1a2b;border-bottom:1px solid var(--ln)}#rl:empty{display:none}
@@ -193,6 +194,23 @@ textarea{width:100%;min-height:150px;padding:12px;border-radius:8px;border:1px s
 label.ii,.itp{cursor:pointer}label.ii input,.itp input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;font-size:0;cursor:pointer}label.ii:focus-within,.itp:focus-within{outline:3px solid var(--cy)}.itl{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}.itl h3{grid-column:1/-1;margin:14px 0 2px;font-size:18px}.itl h3:first-child{margin-top:0}.itp .pic{width:64px;height:64px}.itp{position:relative;display:grid;justify-items:center;align-content:start;gap:6px;padding:10px 5px;border-radius:9px;background:var(--p2);font-size:13px;line-height:1.25;text-align:center}
 @media(max-width:560px){.cvs{gap:4px}.cvs button{font-size:12.5px;letter-spacing:-.01em}.dnl li,.dnl.bt li{grid-template-columns:22px 106px minmax(0,1fr) 50px;gap:0 8px}.hs_ .ecs{gap:5px}.hs_ .ec{gap:5px;padding:2px 7px 2px 5px;font-size:14px}.hs_ .ec .ei{width:18px;height:18px}.gs{padding:12px 10px}#gd .db{padding:14px 12px}.gdb{margin:0 -12px -14px;padding:10px 12px}#gdc button{font-size:12.5px}.hl{max-height:44vh}}
 @media(max-width:350px){.cvs button{font-size:11.5px}}
+/* aba XP: os números do topo, quem fez mais no período, as colunas da PT por dia e a tabela dia a dia */
+.xk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}.xk>div{display:grid;align-content:start;gap:3px;padding:13px 15px;border-radius:12px;border:1px solid var(--ln);background:var(--p1)}.xk>div>span{font-size:14px;color:var(--dim)}.xk b{font:700 28px/1.1 "Chakra Petch",sans-serif}.xk small{font-size:14px;line-height:1.35;color:var(--dim)}.xk .rec{background:linear-gradient(120deg,#123a5a,#132033 80%);border-color:#2f7dab}
+.xc{margin-top:16px}.xc>header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--ln)}.xc h3{font-size:20px}.xc>header .sm{color:var(--dim)}
+.xr{list-style:none;margin:0;padding:2px 16px 8px}.xr li{display:grid;grid-template-columns:30px 48px minmax(0,1fr) auto;gap:5px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--ln)}.xr li:first-child{border-top:0}
+.xr .ps{grid-row:span 3;align-self:start;padding-top:14px;font:700 18px/1 "Chakra Petch",sans-serif;color:var(--dim);text-align:center}.xr li:first-child .ps{color:var(--may)}
+.xr .of{grid-row:span 3;align-self:start;width:48px;height:48px;border-radius:9px;background:#0a1624;box-shadow:inset 0 0 0 1px var(--c);color:var(--c)}.xr .nm2{display:grid;gap:1px;line-height:1.3}.xr .nm2 b{font-size:17px;overflow-wrap:anywhere}
+.xr .xv{font:700 22px/1.1 "Chakra Petch",sans-serif;text-align:right;white-space:nowrap}.xr .br{grid-column:3/-1;height:8px;border-radius:4px;background:#0a1422;overflow:hidden}.xr .br i{display:block;height:100%;min-width:0;border-radius:4px;background:#3f9dff}.xr .xd{grid-column:3/-1;font-size:14px;line-height:1.4;color:var(--dim)}
+.xg{position:relative;padding:10px 12px 12px}.xg svg{display:block;max-width:100%;height:auto;overflow:visible}.xg text{font:13px Inter,system-ui,sans-serif;fill:var(--dim)}.xg .yt{text-anchor:end;font-variant-numeric:tabular-nums}.xg .xl{text-anchor:middle}.xg .vl{text-anchor:middle;fill:var(--ink);font-weight:700}
+.xg .gl{stroke:#2c4362;stroke-width:1}.xg .gl.b0{stroke:#46617f}.xg .hit{fill:transparent}.xg .bx{fill:#3f9dff}.xg .bx.hj{fill:#2f7fd0}.xg .bx.ng{fill:#f0705e}.xg .xq{outline:0}.xg .xq:hover .bx,.xg .xq:focus-visible .bx{filter:brightness(1.3)}.xg .xq:focus-visible .hit{stroke:var(--cy);stroke-width:2}
+#xtt{position:absolute;z-index:3;top:4px;display:grid;gap:3px;min-width:170px;max-width:260px;padding:10px 12px;border-radius:10px;border:1px solid #35587c;background:#08111d;box-shadow:0 10px 26px #000b;font-size:14px;line-height:1.35;pointer-events:none}#xtt>b{font:700 20px/1.1 "Chakra Petch",sans-serif}#xtt .dim{margin-bottom:3px}#xtt .tr{overflow-wrap:anywhere}#xtt .tr b{margin-right:7px;font-variant-numeric:tabular-nums}
+.xtw{padding:12px 16px 16px}.xtw .tw{position:relative;border-radius:10px}.xt{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}.xt th,.xt td{padding:9px 12px;text-align:right;white-space:nowrap;border-top:1px solid var(--ln)}
+.xt thead th{border-top:0;font-size:14px;font-weight:600;color:var(--dim);vertical-align:bottom;white-space:normal;min-width:86px}.xt thead th:first-child{text-align:left;min-width:0}.xt thead .of{display:grid;width:34px;height:34px;margin:0 0 5px auto;border-radius:7px;background:#0a1624;box-shadow:inset 0 0 0 1px var(--c);color:var(--c)}.xt thead .of .ic{width:20px;height:20px}.xt thead .of img.ic,.xt thead .of .rp{width:100%;height:100%}
+.xt th[scope=row]{text-align:left;font-weight:600}.xt th small{display:block;font-weight:400;font-size:13px;color:var(--dim)}.xt tr.hj{background:#114a7333}.xt td.mx{font-weight:700;color:#fff}.xt td.xs{font-weight:700}.xt td.dim{color:#6f86a0}.xt .xst{width:15px;height:15px;margin-left:4px;vertical-align:-2px;color:var(--may)}
+#xpf:empty{display:none}#v-xp .neg{color:var(--no)}.xt .cv{width:16px;height:16px;margin-right:4px;vertical-align:-3px;color:#ffab9c}
+@media(max-width:900px){.xk{grid-template-columns:repeat(2,minmax(0,1fr))}.xk b{font-size:24px}}
+@media(max-width:640px){.xc{margin-inline:-8px}.xc>header{padding:12px}.xr{padding:0 12px 6px}.xr li{grid-template-columns:24px 42px minmax(0,1fr) auto;gap:4px 10px}.xr .of{width:42px;height:42px}.xr .xv{font-size:19px}.xr .nm2 b{font-size:16px}.xg{padding:8px 4px 10px}.xtw{padding:10px 8px 12px}.xt th,.xt td{padding:8px 9px}.xk{gap:8px}.xk>div{padding:11px 12px}.xk b{font-size:21px}.xk small{font-size:13px}}
+@media(max-width:560px){#xpp{width:100%}#xpp button{flex:1;padding:0 4px!important;white-space:nowrap;font-size:14.5px}}
 #to{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;gap:12px;align-items:center;min-height:50px;max-width:calc(100vw - 24px);width:max-content;padding:8px 8px 8px 16px;border-radius:10px;background:#f1f6fb;color:#0a1420;font-weight:500;border:0;margin:0;inset-inline-end:auto;top:auto}#to button{background:#15253a}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -213,6 +231,8 @@ label.ii,.itp{cursor:pointer}label.ii input,.itp input{position:absolute;inset:0
 <symbol id="i-cls" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" d="M12 3 20 6C20 13 17.500 18 12 21 6.500 18 4 13 4 6ZM12 3V21M4.500 11H19.500"/></symbol>
 <symbol id="i-avi" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M6 16.500V10.500A6 6 0 0 1 18 10.500V16.500L20 18.500H4ZM10 21.500H14"/></symbol>
 <symbol id="i-loot" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.200"><ellipse cx="9" cy="6.500" rx="6" ry="3"/><path d="M3 6.500V11.500C3 13 5 14.200 7.500 14.500M3 11.500V16.500C3 18 5 19.200 7.500 19.500"/><ellipse cx="15.500" cy="13.500" rx="5.500" ry="2.800"/><path d="M10 13.500V18.500C10 20 12.500 21.300 15.500 21.300S21 20 21 18.500V13.500"/></g></symbol>
+<symbol id="i-xp" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M3.500 20.500H20.500M5 16 10 11 13.500 14.500 20 8M15 8H20V13"/></symbol>
+<symbol id="i-rec" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.500 14.900 8.400 21.400 9.300 16.700 13.900 17.800 20.400 12 17.300 6.200 20.400 7.300 13.900 2.600 9.300 9.100 8.400Z"/></symbol>
 <symbol id="i-cop" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" d="M9 8.500H20V20.500H9ZM15 8V3.500H4V15.500H8.500"/></symbol>
 <symbol id="cv" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2.200C6.700 2.200 2.800 5.900 2.800 10.800c0 3 1.500 5.200 3.700 6.600v2.700c0 .9.700 1.700 1.700 1.700h1.300v-2h1.400v2h2.200v-2h1.400v2h1.300c1 0 1.700-.8 1.700-1.700v-2.700c2.200-1.400 3.700-3.600 3.700-6.600 0-4.900-3.900-8.600-9.200-8.600ZM8.300 8.900a2.400 2.400 0 1 0 0 4.800 2.400 2.400 0 1 0 0-4.800ZM15.700 8.900a2.400 2.400 0 1 0 0 4.800 2.400 2.400 0 1 0 0-4.800ZM12 13.900l-1.300 2.700h2.600Z"/></symbol>
 <symbol id="lk" viewBox="0 0 24 24"><path fill="currentColor" d="M5 10.500H19A1.500 1.500 0 0 1 20.500 12V20A1.500 1.500 0 0 1 19 21.500H5A1.500 1.500 0 0 1 3.500 20V12A1.500 1.500 0 0 1 5 10.500Z"/><path fill="none" stroke="currentColor" stroke-width="2.600" d="M7.500 11V7.500A4.500 4.500 0 0 1 16.500 7.500V11"/></symbol>
@@ -226,7 +246,7 @@ label.ii,.itp{cursor:pointer}label.ii input,.itp input{position:absolute;inset:0
 </defs></svg>
 
 <header id="hd"><div class="w bar"><img src="img/snd-elmo.webp" alt="" width="48" height="48"><div><h1>SND Panelinha</h1><span id="clk"></span></div><button id="me">Entrar</button></div></header>
-<nav aria-label="Seções"><div class="w"><a href="#hunts">Hunts</a><a href="#semana">Semana</a><a href="#classes">Classes</a><a href="#loot">Loot</a><a href="#membros">Membros</a><a href="#avisos">Avisos</a></div></nav>
+<nav aria-label="Seções"><div class="w"><a href="#hunts">Hunts</a><a href="#semana">Semana</a><a href="#classes">Classes</a><a href="#loot">Loot</a><a href="#xp" id="nxp" hidden>XP</a><a href="#membros">Membros</a><a href="#avisos">Avisos</a></div></nav>
 <main>
 <section id="v-hunts"><div class="w vw"><div id="hg"><div>
 <div><div id="rl" role="group" aria-label="Escolha a hunt em destaque"></div>
@@ -285,6 +305,21 @@ Supplies: 3,210,987
 Balance: 6,665,556
 …"></textarea><div class="r"><button class="p" data-lt="cola">Colar</button><button data-lt="ex">Ver um exemplo</button><button id="lli" data-lt="limpa" hidden>Limpar</button></div></div>
 <div class="pn" id="lrs"></div><p class="vh" id="lst" role="status"></p></div>
+</div></section>
+
+<section id="v-xp" hidden><div class="w vw">
+<h2>XP da PT</h2><p class="sm dim" id="xpi" style="margin-top:4px">Carregando a XP…</p>
+<p class="pn dim" id="xpv" hidden style="padding:20px;margin-top:16px;max-width:76ch">O site começou a guardar a XP agora. A primeira leitura do ranking do Tibia aparece em até 1 hora, e o primeiro dia completo fecha no próximo server save.</p>
+<div id="xpk" class="xk"></div>
+<div class="pn xc" id="xpc" hidden><header><h3 id="xpt">Quem fez mais XP</h3><div class="seg" id="xpp" role="group" aria-label="Período"></div></header><ol class="xr" id="xpl"></ol></div>
+<div class="pn xc" id="xgc" hidden><header><h3>XP da PT por dia</h3><span class="sm" id="xgs"></span></header><div class="xg" id="xg"></div></div>
+<div class="pn xc" id="xtc" hidden><header><h3>Dia a dia</h3><button id="xta" data-xpa="1" hidden></button></header><div class="xtw" id="xtw"></div></div>
+<p class="sm dim" id="xpf" style="margin-top:14px;max-width:76ch"></p>
+<details class="sc" style="margin-top:14px"><summary>Como a XP é contada</summary><ul>
+<li>A XP vem do ranking de experiência do Tibia (highscores), lido pela <a href="https://tibiadata.com">TibiaData</a>. O Tibia atualiza o ranking de hora em hora, então os números andam de hora em hora.</li>
+<li>O dia vai de um server save ao outro. A XP de um dia é a primeira leitura depois do SS seguinte menos a primeira leitura depois do SS daquele dia: o que alguém fizer logo depois do SS pode cair no dia anterior.</li>
+<li>O ranking só mostra o top 1000 de cada mundo. Quem está abaixo dele aparece com ≈: a conta usa a XP mínima do level em que a pessoa está, então só anda quando ela sobe de level.</li>
+<li>A estrela marca o recorde de cada um. Os recordes contam desde o dia em que o site começou a guardar a XP.</li></ul></details>
 </div></section>
 
 <section id="v-membros" hidden><div class="w vw">

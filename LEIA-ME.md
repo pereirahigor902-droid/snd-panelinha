@@ -3,6 +3,7 @@
 Site da guild para marcar hunts, escolher quantas pessoas vão, confirmar presença e receber aviso com som.
 De 5 em 5 minutos ele lê no Tibia (API pública TibiaData) o level de cada um, quem está online e quem morreu. A aba Loot divide o loot a partir do texto do Party Hunt.
 Ao marcar uma hunt, a lista já traz o guia de cada classe: com o que bater, o que mais dá dano e o que levar. Líder, vice e ADM podem ajustar o guia, criar o de uma hunt nova e colocar a foto de cada item.
+A aba XP mostra quanto cada um fez de XP em cada dia (de um server save ao outro), quem fez mais no dia, na semana, no mês e desde o começo, e o recorde de cada um e da PT. De hora em hora o servidor procura cada membro no ranking de experiência do Tibia (o top 1000 do mundo, pela TibiaData) e guarda a primeira e a última leitura de cada dia na tabela `xp` do banco. Quem está fora do top 1000 entra pela XP mínima do level e aparece com ≈.
 Em Meu outfit, cada um cola o código que o próprio Tibia copia (Customise Character, botão Copy (all)) e o personagem aparece igual em todo o site: outfit, addons, cores e montaria. Também dá para escolher um por um.
 Roda de graça no Cloudflare: um Worker entrega as páginas e o banco D1 guarda hunts, membros e presença.
 
