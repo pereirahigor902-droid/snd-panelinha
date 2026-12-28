@@ -341,7 +341,7 @@ function membros(){const n=Date.now(),b=boss(),my=myId(),al=alto(),a=Object.valu
 // ---------- XP de cada dia (só no site com servidor)
 // O servidor lê o ranking do Tibia de hora em hora e guarda, por dia de SS, a primeira e a última leitura de cada um ([dia, xp a, xp b, level a, level b, fonte, hora a, hora b]).
 // A XP de um dia é a primeira leitura do dia seguinte menos a primeira dele; hoje, ou sem o dia seguinte, vale a última leitura. Morte tira XP, então o dia pode dar negativo. Fora do top 1000 do mundo, a conta é pelo level (≈)
-let XP=null,xpV=-1,xpQ=0,xpE='',xpTd=false,xpC=[],xpRz=0;
+let XP=null,xpV=-1,xpQ=0,xpE='',xpTd=false,xpC=[],xpS=null,xpRz=0,xpTec=false;
 const kk=n=>{const a=Math.abs(n);return (n<-499?'−':'')+(a>=1e9?num((a/1e9).toFixed(2))+'kkk':a>=1e6?num((a/1e6).toFixed(a>=99.95e6?0:1))+'kk':a>=1e3?Math.round(a/1e3)+'k':String(Math.round(a)))};
 const diaT=t=>{const s=lastSS(t),b=new Date(s+off(s));return b.getUTCFullYear()+'-'+p2(b.getUTCMonth()+1)+'-'+p2(b.getUTCDate())};
 const xdl=d=>{const t=ssDay(d);return cap(fmt(t,{weekday:'short'}))+' '+fmt(t,{day:'2-digit',month:'2-digit'})};
@@ -352,50 +352,64 @@ async function xpBusca(j){if(!F||!j&&Date.now()-xpQ<3e5)return;xpQ=Date.now();
 const xpDs=r=>r.map((x,i)=>{const[dia,a,b,la,lb,f,ta]=x,y=r[i+1],s=!!y&&y[0]===addD(dia,1);return{dia,x:(s?y[1]:b)-a,de:la,ate:s?y[3]:lb,ok:f==='h'&&(!s||y[5]==='h'),ta,fim:s?y[1]:b,f}});
 const XPP=[['h','Hoje'],['o','Ontem'],['7','7 dias'],['30','30 dias'],['t','Tudo']];
 const xpIn=(d,k,h)=>k==='h'?d===h:k==='o'?d===addD(h,-1):k==='t'||d>addD(h,-k);
+// período escolhido: um dos botões ou as datas De e Até, em dias de Tibia (de um SS ao outro)
+function xpPer(h,ini){const k=P.xpp==='d'&&P.xpd?.de&&P.xpd?.ate?'d':XPP.some(x=>x[0]===P.xpp)?P.xpp:'7',
+  r=k==='h'?[h,h]:k==='o'?[addD(h,-1),addD(h,-1)]:k==='t'?[ini,h]:k==='d'?[P.xpd.de,P.xpd.ate]:[addD(h,1-k),h];
+ return{k,de:r[0],ate:r[1]}}
+const xpTit=p=>p.k==='h'?'hoje':p.k==='o'?'ontem':p.k==='t'?'desde o começo':p.k==='d'?(p.de===p.ate?'em '+xdl(p.de):`de ${xdl(p.de)} a ${xdl(p.ate)}`):'em '+XPP.find(x=>x[0]===p.k)[1];
+// as datas escolhidas viram o período; um dia só é De e até no mesmo dia
+// quem digita a data pelo teclado passa por datas pela metade: o acerto espera a pessoa sair do campo
+function xpData(ev){const h=XP?.hoje||diaT(Date.now()),ok=v=>/^(19|20)\d\d-\d\d-\d\d$/.test(v);let a=$('xde').value,b=$('xat').value;if(!ok(a)||!ok(b))return false;
+ if((a>h||b>h||a>b)&&xpTec&&ev?.type==='change')return true;
+ if(a>h)a=h;if(b>h)b=h;if(a>b){if(ev?.target?.id==='xat')a=b;else b=a}
+ P.xpp='d';P.xpd={de:a,ate:b};keep();xpAba();$('xde').value=a;$('xat').value=b;return true}
 function xpAba(){if(!F||$('v-xp').hidden)return;
- const h=XP?.hoje||diaT(Date.now()),k=XPP.some(x=>x[0]===P.xpp)?P.xpp:'7',dias=new Map(),my=myId(),
+ const h=XP?.hoje||diaT(Date.now()),dias=new Map(),my=myId(),
   G=Object.values(MR).map(m=>{const d=XP?.p?.[m.nick.toLowerCase()];return{m,d:d?xpDs(d.r):[]}});
  G.forEach(g=>g.d.forEach(d=>{const o=dias.get(d.dia)||{dia:d.dia,x:0,ok:true,p:[]};o.x+=d.x;o.ok=o.ok&&d.ok;o.p.push([g.m,d]);dias.set(d.dia,o)}));
  // do dia mais velho ao de hoje; ≈ quando alguma parte veio da conta pelo level
  const DS=[...dias.values()].sort((a,b)=>a.dia<b.dia?-1:1),dz=o=>{const t=Math.min(...o.p.map(x=>x[1].ta));return t-ssDay(o.dia)>54e5?'desde as '+hm(t):''},q=(v,ok,t='')=>`<span${v<-499?' class="neg"':''} title="${esc((ok?'':'Estimado pelo level: ')+(v<0?'perdeu '+gp(Math.round(-v)):gp(Math.round(v)))+' de XP'+t)}">${ok?'':'≈'}${kk(v)}</span>`;
+ const ini=DS[0]?.dia||h,pr=xpPer(h,ini),inR=d=>d>=pr.de&&d<=pr.ate;
  ht('xpi',XP?.t?`O Tibia atualiza o ranking de hora em hora. Última leitura às ${hm(XP.t)}, ${ha(XP.t)}.`:xpE?esc(xpE):XP?'Esperando a primeira leitura do ranking do Tibia, que sai em até 1 hora.':'Carregando a XP…');
  // números do topo: hoje, ontem, a semana e o maior dia da PT
  const hj=dias.get(h),on=dias.get(addD(h,-1)),s7=DS.filter(d=>xpIn(d.dia,'7',h)),t7=s7.reduce((s,d)=>s+d.x,0),rc=DS.length>1?DS.reduce((b,d)=>d.x>(b?.x||0)?d:b,null):null,
   lid=o=>{const t=o.p.slice().sort((a,b)=>b[1].x-a[1].x)[0];return t&&t[1].x>0?esc(t[0].nick)+' na frente':''},
   tile=(a,v,s,c='')=>`<div class="${c}"><span>${a}</span><b>${v}</b><small>${s}</small></div>`;
  ht('xpk',DS.length?tile('Hoje',hj?q(hj.x,hj.ok):'0',hj?(dz(hj)||'até agora')+(lid(hj)?', '+lid(hj):''):'ainda sem leitura')+tile('Ontem',on?q(on.x,on.ok):'—',on?lid(on)||'ninguém fez XP':'sem leitura')+tile('Últimos 7 dias',q(t7,s7.every(d=>d.ok)),s7.length>1?`média de ${kk(t7/s7.length)} por dia`:'contando desde hoje')+tile('Recorde da PT em um dia',rc?q(rc.x,rc.ok):'—',rc&&rc.x>0?(rc.dia===h?'hoje, até agora':xdl(rc.dia)):'ainda sem dia completo','rec'):'');
- $('xpv').hidden=!!DS.length||!XP;$('xpc').hidden=!XP;$('xgc').hidden=$('xtc').hidden=!DS.length;
+ $('xpv').hidden=!!DS.length||!XP;$('xpc').hidden=!XP;$('xff').hidden=!DS.length;$('xff').classList.toggle('cu',pr.k==='d');$('xgc').hidden=$('xtc').hidden=!DS.length;
+ // o filtro: os botões e as datas, que mostram o período de agora (sem mexer na que a pessoa está digitando)
+ ht('xpp',XPP.map(([v,t])=>`<button data-xpp="${v}" aria-pressed="${v===pr.k}">${t}</button>`).join(''));
+ for(const[i,v]of[['xde',pr.de],['xat',pr.ate]]){const e=$(i);e.min=ini;e.max=h;if(document.activeElement!==e)e.value=v}
  // quem fez mais no período escolhido, com o recorde de cada um e quanto falta para o próximo level
- const R=G.map(g=>{const a=g.d.filter(d=>xpIn(d.dia,k,h)),u=g.d[g.d.length-1],rc=g.d.length>1?g.d.reduce((b,d)=>d.x>(b?.x||0)?d:b,null):null;return{...g,a,u,rc,x:a.reduce((s,d)=>s+d.x,0),ok:a.every(d=>d.ok)}}).sort((a,b)=>b.x-a.x||b.d.length-a.d.length||a.m.nick.localeCompare(b.m.nick)),mx=Math.max(1,...R.map(r=>r.x));
- ht('xpp',XPP.map(([v,t])=>`<button data-xpp="${v}" aria-pressed="${v===k}">${t}</button>`).join(''));
- $('xpt').textContent=k==='h'?'Quem fez mais XP hoje':k==='o'?'Quem fez mais XP ontem':k==='t'?'Quem fez mais XP desde o começo':`Quem fez mais XP em ${XPP.find(x=>x[0]===k)[1]}`;
+ const R=G.map(g=>{const a=g.d.filter(d=>inR(d.dia)),u=g.d[g.d.length-1],rc=g.d.length>1?g.d.reduce((b,d)=>d.x>(b?.x||0)?d:b,null):null;return{...g,a,u,rc,x:a.reduce((s,d)=>s+d.x,0),ok:a.every(d=>d.ok)}}).sort((a,b)=>b.x-a.x||b.d.length-a.d.length||a.m.nick.localeCompare(b.m.nick)),mx=Math.max(1,...R.map(r=>r.x));
+ $('xpt').textContent='Quem fez mais XP '+xpTit(pr);
  const tem=R.some(r=>r.x!==0);
  ht('xpl',R.map((r,i)=>{const m=r.m,l=Math.max(r.u?.ate||0,m.lvl||0),sb=r.a.length?r.a[r.a.length-1].ate-r.a[0].de:0,fal=r.u&&r.u.f==='h'&&r.u.dia===h&&r.u.ate===l&&l?xpLv(l+1)-r.u.fim:0,nv=r.rc&&r.rc.dia===h&&r.d.length>1&&r.rc.x>0,
    dt=[r.a.length>1?`média de ${kk(r.x/r.a.length)} por dia`:'',r.rc&&r.rc.x>0?`recorde ${kk(r.rc.x)}${r.rc.dia===h?' hoje':' em '+xdl(r.rc.dia)}`:'',fal>0?`faltam ${kk(fal)} para o ${l+1}`:''].filter(Boolean).join(' · ');
   return `<li style="--c:var(--${m.voc})"><span class="ps">${tem&&r.a.length?i+1+'º':''}</span><span class="of">${vi(m.voc,m.nick)}</span><span class="nm2"><b>${esc(m.nick)}${m.id===my?' <span class="tag ok">Você</span>':''}${nv?' <span class="tag lv">Recorde hoje</span>':''}</b><span class="sm dim">${VOC[m.voc]}${l?', level '+l:''}${sb>0?`, subiu ${pl(sb,'level','levels')}`:''}</span></span><span class="xv">${r.a.length?q(r.x,r.ok):'<span class="sm dim">sem leitura</span>'}</span><span class="br" aria-hidden="true"><i style="width:${(Math.max(0,r.x)/mx*100).toFixed(1)}%"></i></span>${dt?`<span class="xd">${dt}</span>`:''}</li>`}).join('')||`<li class="dim">${gotM?'Ninguém entrou ainda.':'Carregando…'}</li>`);
- // gráfico dos últimos 30 dias da PT; a tabela embaixo mostra os mesmos números
- const C=DS.filter(d=>d.dia>addD(h,-30));
- if(C.length>=3)xpGr(C,h);else{xpC=[];ht('xg',`<p class="dim" style="padding:6px 4px 10px">O gráfico aparece com 3 dias de leitura${DS.length?` (${DS.length===1?'falta 2':'falta 1'})`:''}.</p>`)}
- $('xgs').textContent=C.length>=3?`${xdl(C[0].dia)} a hoje`:'';
+ // gráfico: os dias do período (os 90 últimos); período de menos de 7 dias mostra 2 semanas em volta dele, com os dias escolhidos em destaque
+ const nd=Math.round((ssDay(pr.ate)-ssDay(pr.de))/864e5)+1,lg=nd>=7,fim=addD(pr.ate,7)<h?addD(pr.ate,7):h,C=(lg?DS.filter(d=>inR(d.dia)):DS.filter(d=>d.dia>addD(fim,-14)&&d.dia<=fim)).slice(-90);
+ if(C.length>=3)xpGr(C,h,lg?null:inR);else{xpC=[];ht('xg',`<p class="dim" style="padding:6px 4px 10px">${DS.length<3?`O gráfico aparece com 3 dias de leitura (${DS.length===1?'falta 2':DS.length===2?'falta 1':'faltam 3'}).`:'Poucos dias com leitura nesse período para fazer o gráfico.'}</p>`)}
+ $('xgs').textContent=C.length>=3?`${xdl(C[0].dia)} a ${C[C.length-1].dia===h?'hoje':xdl(C[C.length-1].dia)}`:'';
  // dia a dia: uma coluna por pessoa, a mais forte do dia em destaque e uma estrela no recorde de cada um
- const TD=DS.slice().reverse(),vs=xpTd?TD:TD.slice(0,14),cs=R.filter(r=>r.d.length),rd=new Map(cs.map(r=>[r.m.id,r.rc?.x>0?r.rc.dia:''])),mo=new Map(cs.map(r=>[r.m.id,new Set(r.m.mo.filter(e=>e.n.toLowerCase()===r.m.nick.toLowerCase()).map(e=>diaT(e.t)))])),ST='<svg class="xst" aria-hidden="true"><use href="#i-rec"/></svg><span class="vh"> recorde</span>';
+ const TD=DS.filter(d=>inR(d.dia)).reverse(),vs=xpTd?TD:TD.slice(0,14),cs=R.filter(r=>r.d.length),rd=new Map(cs.map(r=>[r.m.id,r.rc?.x>0?r.rc.dia:''])),mo=new Map(cs.map(r=>[r.m.id,new Set(r.m.mo.filter(e=>e.n.toLowerCase()===r.m.nick.toLowerCase()).map(e=>diaT(e.t)))])),ST='<svg class="xst" aria-hidden="true"><use href="#i-rec"/></svg><span class="vh"> recorde</span>';
  ht('xtw',TD.length?`<div class="tw"><table class="xt"><caption class="vh">XP de cada um por dia</caption><thead><tr><th scope="col">Dia</th>${cs.map(r=>`<th scope="col" style="--c:var(--${r.m.voc})"><span class="of">${vi(r.m.voc,r.m.nick)}</span>${esc(r.m.nick)}</th>`).join('')}<th scope="col">PT</th></tr></thead><tbody>${vs.map(o=>{const by=new Map(o.p.map(([m,d])=>[m.id,d])),top=Math.max(...o.p.map(x=>x[1].x));
-  return `<tr${o.dia===h?' class="hj"':''}><th scope="row">${xdl(o.dia)}${o.dia===h||dz(o)?`<small>${[dz(o),o.dia===h?'até agora':''].filter(Boolean).join(', ')}</small>`:''}</th>${cs.map(r=>{const d=by.get(r.m.id);return d?`<td${d.x>0&&d.x===top&&o.p.length>1?' class="mx"':''}>${mo.get(r.m.id)?.has(o.dia)?CAV+'<span class="vh">morreu, </span>':''}${q(d.x,d.ok,`. Level ${d.de} → ${d.ate}`)}${rd.get(r.m.id)===o.dia?ST:''}</td>`:'<td class="dim">—</td>'}).join('')}<td class="xs">${q(o.x,o.ok)}</td></tr>`}).join('')}</tbody></table></div>`:'');
- $('xta').hidden=TD.length<=14;$('xta').textContent=xpTd?'Ver só as 2 últimas semanas':`Ver todos os ${TD.length} dias`;
+  return `<tr${o.dia===h?' class="hj"':''}><th scope="row">${xdl(o.dia)}${o.dia===h||dz(o)?`<small>${[dz(o),o.dia===h?'até agora':''].filter(Boolean).join(', ')}</small>`:''}</th>${cs.map(r=>{const d=by.get(r.m.id);return d?`<td${d.x>0&&d.x===top&&o.p.length>1?' class="mx"':''}>${mo.get(r.m.id)?.has(o.dia)?CAV+'<span class="vh">morreu, </span>':''}${q(d.x,d.ok,`. Level ${d.de} → ${d.ate}`)}${rd.get(r.m.id)===o.dia?ST:''}</td>`:'<td class="dim">—</td>'}).join('')}<td class="xs">${q(o.x,o.ok)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="dim" style="padding:4px 2px">Nenhum dia com leitura nesse período.</p>');
+ $('xta').hidden=TD.length<=14;$('xta').textContent=xpTd?'Ver só os 14 mais recentes':`Ver todos os ${TD.length} dias`;
  // quem entra pela conta do level
  const es=R.filter(r=>r.u&&r.u.f==='l'),mw=Object.entries(XP?.m||{});
  ht('xpf',es.length?`${junta(es.map(r=>esc(r.m.nick)))} ${es.length>1?'estão':'está'} fora do top 1000 do mundo${mw.length===1?` (em ${esc(mw[0][0])}, o ranking vai até o level ${mw[0][1]})`:''}. Até entrar, a XP ${es.length>1?'deles':'dele'} é estimada pelo level e aparece com ≈.`:'')}
 // colunas da PT por dia: a de hoje num azul mais escuro porque o dia não acabou, dia que perdeu XP desce em vermelho e o maior dia ganha o número em cima
-function xpGr(C,h){const box=$('xg'),W=Math.max(300,Math.round(box.clientWidth||640)-24),Hc=230,mt=20,mb=26,n=C.length,mv=Math.max(1,...C.map(d=>d.x)),mn=Math.min(0,...C.map(d=>d.x)),
+function xpGr(C,h,sel){const box=$('xg'),W=Math.max(300,Math.round(box.clientWidth||640)-24),Hc=230,mt=20,mb=26,n=C.length,mv=Math.max(1,...C.map(d=>d.x)),mn=Math.min(0,...C.map(d=>d.x)),
   st=(v=>{const e=10**Math.floor(Math.log10(v)),f=v/e;return(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e})((mv-mn)/4),tp=Math.ceil(mv/st)*st,bt=Math.floor(mn/st)*st,
-  ml=Math.max(40,12+7.5*Math.max(kk(tp).length,kk(bt).length)),pw=W-ml-6,ph=Hc-mt-mb,bw=pw/n,w=Math.max(3,Math.min(24,bw-2)),y=v=>mt+(tp-v)/(tp-bt)*ph,rc=C.reduce((b,d)=>d.x>b.x?d:b,C[0]),cada=Math.ceil(n/8),b0=y(0);
- let s=`<svg viewBox="0 0 ${W} ${Hc}" width="${W}" height="${Hc}" role="img" aria-label="XP da PT por dia nos últimos ${n} dias. Os números estão na tabela Dia a dia.">`;
+  ml=Math.max(40,12+7.5*Math.max(kk(tp).length,kk(bt).length)),pw=W-ml-6,ph=Hc-mt-mb,bw=pw/n,w=Math.max(3,Math.min(24,bw-2)),y=v=>mt+(tp-v)/(tp-bt)*ph,E=sel?C.filter(d=>sel(d.dia)):C,rc=(E.length?E:C).reduce((b,d)=>d.x>b.x?d:b,(E.length?E:C)[0]),cada=Math.ceil(n/8),b0=y(0);
+ let s=`<svg viewBox="0 0 ${W} ${Hc}" width="${W}" height="${Hc}" role="img" aria-label="XP da PT por dia, de ${xdl(C[0].dia)} a ${xdl(C[n-1].dia)}. Os números estão na tabela Dia a dia.">`;
  for(let v=bt;v<=tp+st/2;v+=st)s+=`<line x1="${ml}" x2="${W-6}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="gl${Math.abs(v)<st/2?' b0':''}"/><text x="${ml-8}" y="${(y(v)+4).toFixed(1)}" class="yt">${Math.abs(v)<st/2?'0':kk(v)}</text>`;
  C.forEach((d,i)=>{const cx=ml+bw*i+bw/2,x0=cx-w/2,yy=y(d.x),hh=Math.abs(b0-yy),r=Math.min(4,hh,w/2),R_=r.toFixed(1),ng=d.x<0;
-  s+=`<g class="xq" data-i="${i}" tabindex="0" aria-label="${esc(xdl(d.dia)+': '+(d.ok?'':'cerca de ')+(d.x<0?'perdeu '+kk(-d.x):kk(d.x))+(d.dia===h?', até agora':''))}"><rect class="hit" x="${(ml+bw*i).toFixed(1)}" y="${mt}" width="${bw.toFixed(1)}" height="${ph}"/>${hh>.5?`<path class="bx${ng?' ng':d.dia===h?' hj':''}" d="M${x0.toFixed(1)} ${b0.toFixed(1)}V${(ng?yy-r:yy+r).toFixed(1)}a${R_} ${R_} 0 0 ${ng?0:1} ${R_} ${ng?'':'-'}${R_}h${(w-2*r).toFixed(1)}a${R_} ${R_} 0 0 ${ng?0:1} ${R_} ${ng?'-':''}${R_}V${b0.toFixed(1)}Z"/>`:''}</g>`;
+  s+=`<g class="xq" data-i="${i}" tabindex="0" aria-label="${esc(xdl(d.dia)+': '+(d.ok?'':'cerca de ')+(d.x<0?'perdeu '+kk(-d.x):kk(d.x))+(d.dia===h?', até agora':''))}"><rect class="hit" x="${(ml+bw*i).toFixed(1)}" y="${mt}" width="${bw.toFixed(1)}" height="${ph}"/>${hh>.5?`<path class="bx${ng?' ng':d.dia===h?' hj':''}${sel&&!sel(d.dia)?' fd':''}" d="M${x0.toFixed(1)} ${b0.toFixed(1)}V${(ng?yy-r:yy+r).toFixed(1)}a${R_} ${R_} 0 0 ${ng?0:1} ${R_} ${ng?'':'-'}${R_}h${(w-2*r).toFixed(1)}a${R_} ${R_} 0 0 ${ng?0:1} ${R_} ${ng?'-':''}${R_}V${b0.toFixed(1)}Z"/>`:''}</g>`;
   if((n-1-i)%cada===0)s+=`<text x="${cx.toFixed(1)}" y="${Hc-6}" class="xl">${d.dia===h?'hoje':+d.dia.slice(8)}</text>`;
   if(d===rc&&d.x>0)s+=`<text x="${cx.toFixed(1)}" y="${(yy-7).toFixed(1)}" class="vl">${kk(d.x)}</text>`});
- xpC=C;ht('xg',s+'</svg><div id="xtt" hidden></div>')}
+ xpC=C;xpS=sel;ht('xg',s+'</svg><div id="xtt" hidden></div>')}
 // o número de cada coluna ao passar o dedo ou o mouse, ou ao chegar pelo teclado
 function xpTip(e){const t=$('xtt'),g=e.target.closest?.('.xq'),d=g&&xpC[+g.dataset.i];if(!t)return;if(!d){t.hidden=true;return}
  const h=XP?.hoje||diaT(Date.now()),el=(tg,tx,c)=>{const x=document.createElement(tg);x.textContent=tx;if(c)x.className=c;return x};
@@ -886,8 +900,10 @@ addEventListener('hashchange',tab);tab();
 // ---------- começo
 if(F){F.mudou=all;$('nxp').hidden=false;
  for(const k of['pointerover','focusin'])$('xg').addEventListener(k,xpTip);$('xg').addEventListener('pointerleave',()=>{if($('xtt'))$('xtt').hidden=true});$('xg').addEventListener('focusout',e=>{if(!$('xg').contains(e.relatedTarget)&&$('xtt'))$('xtt').hidden=true});
- addEventListener('resize',()=>{clearTimeout(xpRz);xpRz=setTimeout(()=>{if(!$('v-xp').hidden&&xpC.length)xpGr(xpC,XP?.hoje||diaT(Date.now()))},150)});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('v-xp').hidden)xpBusca()})}
+ addEventListener('resize',()=>{clearTimeout(xpRz);xpRz=setTimeout(()=>{if(!$('v-xp').hidden&&xpC.length)xpGr(xpC,XP?.hoje||diaT(Date.now()),xpS)},150)});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('v-xp').hidden)xpBusca()});
+ for(const i of['xde','xat']){const e=$(i);e.addEventListener('change',xpData);e.addEventListener('keydown',()=>{xpTec=true});
+  e.addEventListener('blur',ev=>{const t=xpTec;xpTec=false;setTimeout(()=>{if(t?!xpData(ev):!e.value)xpAba()})})}}
 (async()=>{const slow=setTimeout(()=>{if(!got){fail=F?'As hunts estão demorando para carregar. Confira a internet.':'As hunts estão demorando para carregar. Confira a internet ou entre na sua conta Claude.';all()}},10000);
  try{db=await window.claude?.use('db')}catch{}
  if(!db){clearTimeout(slow);fail='Entre na sua conta Claude para ver as hunts.';return all()}
